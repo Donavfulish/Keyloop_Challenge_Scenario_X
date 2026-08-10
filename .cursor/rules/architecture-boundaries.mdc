@@ -1,0 +1,27 @@
+---
+description: NestJS clean architecture layer boundaries — controllers, services, Prisma
+globs: "**/src/**/*.ts"
+alwaysApply: false
+---
+
+# Architecture Boundaries
+
+## Allowed dependency direction
+
+`Controller (API) → Application/Domain Service → Prisma persistence adapter → PostgreSQL`
+
+## Hard constraints
+
+- Controllers: DTO validation, map HTTP ↔ commands/queries, map domain errors → HTTP. **No** Prisma calls. **No** overlap/lock logic.
+- Booking/Availability services: domain rules, orchestration, first-fit. Persist only via Prisma module/repository helpers.
+- Prisma/raw SQL for `FOR UPDATE` lives in persistence layer (or a dedicated booking repository), not in controllers.
+- Clock/hours logic lives in a dedicated helper/module; do not scatter `Asia/Ho_Chi_Minh` string checks.
+- Do not import controllers from services. Do not put business rules in DTOs beyond validation decorators.
+
+```typescript
+// ❌ BAD — controller talks to Prisma
+await this.prisma.appointment.create({ data });
+
+// ✅ GOOD — controller delegates
+return this.bookingService.create(dto);
+```

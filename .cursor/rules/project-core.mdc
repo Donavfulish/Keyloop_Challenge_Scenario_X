@@ -1,0 +1,13 @@
+---
+description: Core project SSOT, PIV loop, and scope boundaries for Unified Service Scheduler
+alwaysApply: true
+---
+
+# Project Core
+
+- Product SSOT: `PRD.md`. Engineering SSOT: `SYSTEM_DESIGN.md`. Process SSOT: `AI_WORKFLOW.md`.
+- Follow PIV: Plan (`plans/*-plan.md`) → Context clear → Implement → Validate (Review Skill).
+- Do not invent requirements. No cancel, Redis, auth, soft-holds, or VIN-on-create unless PRD changes.
+- Stack lock: NestJS + TypeScript + Prisma + PostgreSQL.
+- After fixing a bug class, update or add a `.cursor/rules/*.mdc`, then re-audit.
+- Log meaningful AI mistakes in `ai-log.md`.

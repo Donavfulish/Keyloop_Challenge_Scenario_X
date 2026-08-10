@@ -1,0 +1,16 @@
+---
+description: Prisma schema, migrations, seed, and transaction patterns for PostgreSQL
+globs: "**/prisma/**/*.{prisma,ts,sql}"
+alwaysApply: false
+---
+
+# Prisma & Database
+
+- Schema must match `SYSTEM_DESIGN.md` §4 (resource-level bays/techs, typed bays, skills M:N, `CONFIRMED` appointments).
+- Required unique: `@@unique([customerId, vehicleId, startAt])` (map names consistently).
+- Add indexes for bay/tech/vehicle overlap and dealership+start list queries.
+- Use `timestamptz` (`DateTime` with `@db.Timestamptz`).
+- Migrations via Prisma Migrate; seed in-repo only (synthetic data; VIN optional on Vehicle for demo).
+- Booking writes must use interactive `$transaction`. Raw `FOR UPDATE` via `$queryRaw` / `$executeRaw` inside that txn.
+- Map unique violation (`P2002`) → `DUPLICATE_APPOINTMENT`.
+- Never use SQLite for the concurrency demo path.

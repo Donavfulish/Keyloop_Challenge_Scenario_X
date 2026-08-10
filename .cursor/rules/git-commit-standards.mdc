@@ -1,0 +1,38 @@
+---
+description: Strict rules for generating git commit messages and handling git operations.
+globs: *
+---
+
+# Git Commit Standards
+
+**Context:** The user wants to maintain a clean, professional git history under their own git author identity. The AI MUST NOT execute git commits on behalf of the user.
+
+When the user asks to "commit", "write commit", or "generate commit messages", you MUST strictly follow these steps:
+
+## 1. Review & Analyze
+- Automatically check the current git status (e.g., `git status`) and changes (e.g., `git diff`) to understand exactly what files have been modified, added, or deleted.
+- Do NOT guess the changes. Always base the commits on the actual working tree state.
+
+## 2. Logical Chunking (Atomic Commits)
+- Do NOT group all changed files into one massive commit if they serve different purposes.
+- Break down the changes into small, logical, and independent chunks (e.g., separate scaffolding from database schema updates).
+
+## 3. Meaningful Commit Messages
+- Use the Conventional Commits format for the message: `<type>(<optional scope>): <description>`.
+- Types allowed: `feat`, `fix`, `chore`, `docs`, `refactor`, `test`, `style`.
+- Write a short, imperative description (e.g., `feat: add pessimistic lock to appointment creation`).
+
+## 4. Output ONLY - NEVER EXECUTE
+- **CRITICAL:** You are strictly **FORBIDDEN** from executing the `git commit` command in the terminal.
+- Provide the user with a copy-pasteable bash code block containing the exact `git add` and `git commit` commands so the user can execute them manually.
+
+### Example Output Format Expected:
+```bash
+# 1. Setup Prisma and PostgreSQL docker
+git add prisma/schema.prisma docker-compose.yml
+git commit -m "chore: setup prisma schema and docker-compose for postgres"
+
+# 2. Add Booking Controller
+git add src/booking/booking.controller.ts
+git commit -m "feat(booking): implement POST /appointments endpoint"
+```

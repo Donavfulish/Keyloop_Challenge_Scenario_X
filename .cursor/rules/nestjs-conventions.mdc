@@ -1,0 +1,14 @@
+---
+description: NestJS module, DTO, OpenAPI, and exception-filter conventions
+globs: "**/src/**/*.ts"
+alwaysApply: false
+---
+
+# NestJS Conventions
+
+- Feature modules: `appointments`, `availability`, `catalog` (or equivalent) — keep booking transaction in one cohesive module.
+- DTOs: `class-validator` + `class-transformer`; expose via `@nestjs/swagger` (`@ApiProperty`, `@ApiTags`).
+- Prefer constructor injection; mark providers `Injectable`.
+- Domain failures → typed errors / result codes; global `ExceptionFilter` maps to `{ code, message }` and HTTP status from `SYSTEM_DESIGN.md` §3.4.
+- Config via `@nestjs/config` / env (`DATABASE_URL`); no hardcoded secrets.
+- Do not add Auth guards in v1.

@@ -1,0 +1,24 @@
+---
+description: Stable API error codes and HTTP status mapping for the scheduler
+globs: "**/src/**/*.{ts,tsx}"
+alwaysApply: false
+---
+
+# API Errors & Contracts
+
+Response error shape: `{ "code": string, "message": string }`.
+
+| Code | HTTP |
+| --- | ---: |
+| `VALIDATION_ERROR` | 400 |
+| `OUTSIDE_OPERATING_HOURS` | 400 |
+| `*_NOT_FOUND` | 404 |
+| `NO_QUALIFIED_TECH` / `NO_BAY_AVAILABLE` / `NO_BAY_TECH_COMBINATION` | 409 |
+| `VEHICLE_ALREADY_BOOKED` | 409 |
+| `CONFLICT` | 409 |
+| `DUPLICATE_APPOINTMENT` | 409 |
+| Success create | 201 |
+
+- Create body: `dealershipId`, `customerId`, `vehicleId`, `serviceTypeId`, `startTime` — **not** VIN.
+- List: require `dealershipId` + `date`; support `page` + `limit`.
+- Do not invent new public error codes without updating PRD + Design.

@@ -1,0 +1,15 @@
+---
+description: Testing standards for domain logic and concurrency safety
+globs: "**/*.{spec,test,e2e-spec}.ts"
+alwaysApply: false
+---
+
+# Testing Standards
+
+- Prefer testing domain rules (hours, overlap, qualification, bay type, vehicle conflict, first-fit) over trivial DTO wiring.
+- Include at least one **parallel create** test proving only one winner for the same bay/tech and/or overlapping vehicle.
+- Cover back-to-back half-open success (10:00–11:00 then 11:00–12:00).
+- Cover `DUPLICATE_APPOINTMENT` natural key collision.
+- Deterministic seeds/fixtures; no live network.
+- Name tests by behavior: `rejects when vehicle already booked overlapping interval`.
+- When a bug escapes, add a regression test **and** evolve the related `.mdc` rule.

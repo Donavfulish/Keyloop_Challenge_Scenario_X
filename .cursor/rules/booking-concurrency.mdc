@@ -1,0 +1,35 @@
+---
+description: Mandatory pessimistic locking and booking transaction invariants
+globs: "**/src/**/*.ts"
+alwaysApply: false
+---
+
+# Booking Concurrency (Pessimistic Locking)
+
+Applies to `POST /appointments` persistence path per `SYSTEM_DESIGN.md` §3.1 / ADR-5.
+
+## MUST
+
+1. Single DB transaction for check + insert (no partial writes on failure).
+2. Before overlap checks that decide confirmation, `SELECT … FOR UPDATE`:
+   - target **VEHICLE**
+   - all candidate **SERVICE_BAY** rows
+   - all candidate **TECHNICIAN** rows
+3. Lock order (deadlock avoidance): **vehicle → bays ASC id → techs ASC id**.
+4. Overlap (half-open): `existing.start < end AND existing.end > start`. Only `CONFIRMED` blocks.
+5. First-fit by ascending bay id, then tech id.
+6. Failures: no insert; map `VEHICLE_ALREADY_BOOKED`, `NO_*`, `DUPLICATE_APPOINTMENT`.
+
+## MUST NOT
+
+- Optimistic `@version` as the primary double-book guard.
+- Check availability outside the txn then insert without re-check under locks.
+- Lock bays/techs but skip the vehicle.
+- Call external HTTP / sleep inside the booking transaction.
+
+```sql
+-- Inside txn, after candidate selection (illustrative)
+SELECT id FROM vehicles WHERE id = $1 FOR UPDATE;
+SELECT id FROM service_bays WHERE id = ANY($2::uuid[]) ORDER BY id FOR UPDATE;
+SELECT id FROM technicians WHERE id = ANY($3::uuid[]) ORDER BY id FOR UPDATE;
+```

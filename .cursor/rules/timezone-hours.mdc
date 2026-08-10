@@ -1,0 +1,15 @@
+---
+description: Asia/Ho_Chi_Minh app-layer timezone and operating-hours rules
+globs: "**/src/**/*.ts"
+alwaysApply: false
+---
+
+# Timezone & Operating Hours
+
+- Dealership TZ: **`Asia/Ho_Chi_Minh`** — evaluate at **application layer** (Luxon / date-fns-tz / Temporal), not ad-hoc DB session TZ.
+- Hours: Mon–Fri **08:00–17:00** local. Reject past starts.
+- **Entire** `[start, end)` must fit inside hours (must finish by 17:00).
+- `end = start + serviceType.durationMinutes`.
+- List-by-day: interpret `date` as a local calendar day in `Asia/Ho_Chi_Minh`, then convert bounds to UTC `timestamptz` for queries.
+- Persist UTC instants (`timestamptz`); never store “local naive” ambiguities without TZ context.
+- Reject weekends / overruns with `OUTSIDE_OPERATING_HOURS` (HTTP 400).
