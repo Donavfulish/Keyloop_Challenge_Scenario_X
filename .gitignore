@@ -1,0 +1,48 @@
+# Local editor / agent history
+.history/
+
+# Dependencies
+node_modules/
+
+# Build / Nest output
+dist/
+build/
+coverage/
+.nyc_output/
+*.tsbuildinfo
+
+# Environment & secrets
+.env
+.env.*
+!.env.example
+
+# Logs
+*.log
+logs/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Prisma (keep schema/migrations/seed; ignore local engines/cache)
+prisma/*.db
+prisma/*.db-journal
+
+# Test / temp
+tmp/
+temp/
+*.tmp
+
+# OS
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# IDE (keep .cursor/rules & .cursor/skills tracked)
+.idea/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json.example
+
+# Optional package manager dumps
+.pnpm-store/
