@@ -1,5 +1,5 @@
-// Minimal scaffold schema — full ERD arrives in plan 02.
-// Runtime DB path is PostgreSQL only (no SQLite).
+// Domain ERD — SYSTEM_DESIGN.md §4.1 / §4.3
+// PostgreSQL only (no SQLite).
 
 generator client {
   provider = "prisma-client-js"
@@ -10,10 +10,134 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-/// Placeholder so `prisma generate` is clean; removed/replaced in schema+seed (02).
-model ScaffoldProbe {
-  id        String   @id @default(cuid())
-  createdAt DateTime @default(now()) @db.Timestamptz
+enum AppointmentStatus {
+  CONFIRMED
+}
 
-  @@map("_scaffold_probe")
+model Dealership {
+  id       String  @id @default(uuid()) @db.Uuid
+  name     String
+  timezone String
+  isActive Boolean @default(true) @map("is_active")
+
+  serviceBays  ServiceBay[]
+  technicians  Technician[]
+  appointments Appointment[]
+
+  @@map("dealerships")
+}
+
+model Customer {
+  id    String @id @default(uuid()) @db.Uuid
+  name  String
+  email String
+
+  vehicles     Vehicle[]
+  appointments Appointment[]
+
+  @@map("customers")
+}
+
+model Vehicle {
+  id         String @id @default(uuid()) @db.Uuid
+  customerId String @map("customer_id") @db.Uuid
+  vin        String
+  make       String
+  model      String
+  year       Int
+
+  customer     Customer      @relation(fields: [customerId], references: [id])
+  appointments Appointment[]
+
+  @@map("vehicles")
+}
+
+model Skill {
+  id   String @id @default(uuid()) @db.Uuid
+  code String @unique
+
+  serviceTypes    ServiceType[]
+  technicianSkills TechnicianSkill[]
+
+  @@map("skills")
+}
+
+model ServiceType {
+  id               String @id @default(uuid()) @db.Uuid
+  code             String @unique
+  name             String
+  durationMinutes  Int    @map("duration_minutes")
+  requiredSkillId  String @map("required_skill_id") @db.Uuid
+  requiredBayType  String @map("required_bay_type")
+
+  requiredSkill Skill         @relation(fields: [requiredSkillId], references: [id])
+  appointments  Appointment[]
+
+  @@map("service_types")
+}
+
+model ServiceBay {
+  id           String  @id @default(uuid()) @db.Uuid
+  dealershipId String  @map("dealership_id") @db.Uuid
+  code         String
+  bayType      String  @map("bay_type")
+  isActive     Boolean @default(true) @map("is_active")
+
+  dealership   Dealership    @relation(fields: [dealershipId], references: [id])
+  appointments Appointment[]
+
+  @@unique([dealershipId, code])
+  @@map("service_bays")
+}
+
+model Technician {
+  id           String  @id @default(uuid()) @db.Uuid
+  dealershipId String  @map("dealership_id") @db.Uuid
+  name         String
+  isActive     Boolean @default(true) @map("is_active")
+
+  dealership       Dealership        @relation(fields: [dealershipId], references: [id])
+  technicianSkills TechnicianSkill[]
+  appointments     Appointment[]
+
+  @@map("technicians")
+}
+
+model TechnicianSkill {
+  technicianId String @map("technician_id") @db.Uuid
+  skillId      String @map("skill_id") @db.Uuid
+
+  technician Technician @relation(fields: [technicianId], references: [id])
+  skill      Skill      @relation(fields: [skillId], references: [id])
+
+  @@id([technicianId, skillId])
+  @@map("technician_skills")
+}
+
+model Appointment {
+  id            String            @id @default(uuid()) @db.Uuid
+  dealershipId  String            @map("dealership_id") @db.Uuid
+  customerId    String            @map("customer_id") @db.Uuid
+  vehicleId     String            @map("vehicle_id") @db.Uuid
+  serviceTypeId String            @map("service_type_id") @db.Uuid
+  technicianId  String            @map("technician_id") @db.Uuid
+  serviceBayId  String            @map("service_bay_id") @db.Uuid
+  startAt       DateTime          @map("start_at") @db.Timestamptz
+  endAt         DateTime          @map("end_at") @db.Timestamptz
+  status        AppointmentStatus @default(CONFIRMED)
+  createdAt     DateTime          @default(now()) @map("created_at") @db.Timestamptz
+
+  dealership  Dealership  @relation(fields: [dealershipId], references: [id])
+  customer    Customer    @relation(fields: [customerId], references: [id])
+  vehicle     Vehicle     @relation(fields: [vehicleId], references: [id])
+  serviceType ServiceType @relation(fields: [serviceTypeId], references: [id])
+  technician  Technician  @relation(fields: [technicianId], references: [id])
+  serviceBay  ServiceBay  @relation(fields: [serviceBayId], references: [id])
+
+  @@unique([customerId, vehicleId, startAt])
+  @@index([serviceBayId, startAt, endAt])
+  @@index([technicianId, startAt, endAt])
+  @@index([vehicleId, startAt, endAt])
+  @@index([dealershipId, startAt])
+  @@map("appointments")
 }
