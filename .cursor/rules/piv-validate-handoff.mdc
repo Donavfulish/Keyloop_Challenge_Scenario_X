@@ -1,0 +1,31 @@
+---
+description: After [V] PASS — manual test steps, human approve, then PowerShell commit handoff; manual bugs enter evolution
+alwaysApply: true
+---
+
+# PIV Validate Handoff
+
+After **implementation-review PASS** for a feature plan, do **not** stop at audit only.
+
+## 1. Manual test handoff (required)
+
+- Emit a clear, numbered **step-by-step manual checklist** covering what just shipped (plan Validation Strategy + AC: commands, health/Swagger/API demos, connectivity as relevant).
+- Explicitly **wait for human approval** before treating the plan slice as ship-complete.
+- Do **not** generate commit commands until the human confirms manual checks passed.
+
+## 2. After human approves manual checks
+
+- Run `git status` / `git diff` / recent `git log` as needed, then output **PowerShell-ready** `git add` + `git commit -m "..."` blocks only.
+- Follow `.cursor/rules/git-commit-standards.mdc`: Conventional Commits, atomic chunks, **never execute** `git commit`.
+
+## 3. Manual-test bugs = evolution loop
+
+If the human reports a bug during manual testing (same class as Review Skill FAIL / `AI_WORKFLOW` §5.3):
+
+1. Fix the bug (minimal correct change; still no scope creep).
+2. Update or create a focused `.cursor/rules/*.mdc` for that bug class.
+3. Log an entry in `ai-log.md`.
+4. Re-run implementation-review (+ failed tests).
+5. On PASS again → new manual checklist → wait for approval → (only then) commit command handoff.
+
+Do not skip rule evolution or re-audit when the bug came from a human manual check.

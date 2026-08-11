@@ -3,15 +3,15 @@ name: implementation-review
 description: >-
   Self-audits Unified Service Scheduler implementation against the approved
   feature plan, PRD/Design invariants, and .cursor/rules. Use after coding
-  (PIV Validate), before marking a plan done, or when the user asks for an
-  implementation review / audit.
+  (PIV Validate), before marking a plan done, when the user asks for an
+  implementation review / audit, or when re-auditing after a manual-test bug.
 ---
 
 # Implementation Review Skill
 
 ## When
 
-After [I] Implementation for a feature plan, or on demand (“audit this against the plan”).
+After [I] Implementation for a feature plan, on demand (“audit this against the plan”), or after fixing a bug found in **manual testing**.
 
 ## Inputs
 
@@ -54,6 +54,23 @@ Review Progress:
 - Re-audit required: yes
 ```
 
+## On PASS — Mandatory handoffs
+
+1. **Manual testing checklist** — numbered steps the human can run (plan Validation Strategy + AC; PowerShell-friendly where env/copy differs). Cover install/compose/generate/build/test/start, health/Swagger/API demos in scope, and connectivity notes.
+2. **Stop and wait** — ask the human to confirm manual checks passed. Do **not** emit commit commands yet.
+3. **After human approval** — follow `git-commit-standards.mdc`: analyze tree, chunk atomically, output **PowerShell** `git add` / `git commit -m "..."` only (never execute commit).
+
 ## Evolution loop
 
-On FAIL: fix bug → update/create `.mdc` → suggest `ai-log.md` entry → re-run this skill until PASS.
+Applies on Review Skill FAIL **and** when the human reports a bug during manual testing:
+
+```text
+Bug Found (AI audit OR human manual check)
+   → Fix Bug (minimal correct change)
+   → Update existing .mdc OR create a new focused .mdc
+   → Log entry in ai-log.md
+   → AI Audit again (re-run this skill + failed tests)
+   → On PASS: new manual checklist → wait for approval → commit commands
+```
+
+Do not treat manual-test bugs as “notes only”; they enter the same evolution loop as audit failures.

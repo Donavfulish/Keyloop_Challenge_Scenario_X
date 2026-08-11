@@ -6,8 +6,9 @@ alwaysApply: true
 # Project Core
 
 - Product SSOT: `PRD.md`. Engineering SSOT: `SYSTEM_DESIGN.md`. Process SSOT: `AI_WORKFLOW.md`.
-- Follow PIV: Plan (`plans/*-plan.md`) → Context clear → Implement → Validate (Review Skill).
+- Follow PIV: Plan (`plans/*-plan.md`) → Context clear → Implement → Validate (Review Skill) → **manual checklist + human approve** → commit-command handoff (see `piv-validate-handoff.mdc`).
 - Do not invent requirements. No cancel, Redis, auth, soft-holds, or VIN-on-create unless PRD changes.
 - Stack lock: NestJS + TypeScript + Prisma + PostgreSQL.
-- After fixing a bug class, update or add a `.cursor/rules/*.mdc`, then re-audit.
-- Log meaningful AI mistakes in `ai-log.md`.
+- After fixing a bug class (including bugs found in **manual** testing), update or add a `.cursor/rules/*.mdc`, then re-audit.
+- Log meaningful AI mistakes / workflow pivots in `ai-log.md`.
+- Never execute `git commit`; after manual approve only, emit PowerShell `git add` / `git commit` commands per `git-commit-standards.mdc`.

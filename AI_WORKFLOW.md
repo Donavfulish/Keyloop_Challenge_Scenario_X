@@ -9,10 +9,11 @@
 ## 0. Non-negotiables
 
 1. **Never invent product requirements.** If unclear → stop and ask, or document an assumption against PRD/Design.
-2. **PIV is mandatory** for every feature slice: Plan → (Context Clear) → Implement → Validate.
+2. **PIV is mandatory** for every feature slice: Plan → (Context Clear) → Implement → Validate → **Manual check + human approve** → commit-command handoff.
 3. **One feature plan per implementation session.** Do not carry chat history from planning into coding.
-4. **Rules evolve when bugs teach us.** Bug → fix → update/create `.mdc` → re-audit.
+4. **Rules evolve when bugs teach us.** Bug (AI audit **or human manual test**) → fix → update/create `.mdc` → re-audit → new manual checklist.
 5. Log meaningful AI mistakes and prompt pivots in [`ai-log.md`](./ai-log.md) (Keyloop narrative evidence).
+6. **Never execute `git commit`.** After manual approval only, emit PowerShell `git add` / `git commit` commands.
 
 ---
 
@@ -39,9 +40,14 @@
 ┌─────────────────────────────────────────────────────────────┐
 │  [V] VALIDATE      →  Review Skill + tests + AC check       │
 │       │                                                     │
-│       ├─ PASS → mark plan done; optionally update ai-log    │
-│       └─ FAIL → Bug Found → Fix → Update/Create .mdc        │
-│                 → AI Audit again (re-enter V)               │
+│       ├─ FAIL → Bug Found → Fix → Update/Create .mdc        │
+│       │         → ai-log → AI Audit again (re-enter V)      │
+│       └─ PASS → Manual testing checklist → WAIT for human   │
+│                 │                                           │
+│                 ├─ Human finds bug → same evolution loop    │
+│                 │   → re-enter V → new checklist            │
+│                 └─ Human approves → PowerShell git add/     │
+│                    commit commands ONLY (never auto-commit) │
 └─────────────────────────────────────────────────────────────┘
 ```
 
@@ -140,16 +146,17 @@ Run what the plan promised, e.g.:
 - Parallel create test for double-book prevention  
 - Swagger smoke: create → get → list-by-day  
 
-### 5.3 Evolution loop (when audit/tests fail)
+### 5.3 Evolution loop (when audit/tests **or human manual checks** fail)
 
 ```text
-Bug Found
+Bug Found (AI Review Skill FAIL —or— human report during manual testing)
    → Fix Bug (minimal correct change)
    → Update existing .mdc OR create a new focused .mdc
         (encode the invariant so the class of bug cannot recur silently)
-   → Log entry in ai-log.md (what AI got wrong, prompt pivot)
+   → Log entry in ai-log.md (what went wrong, prompt pivot)
    → AI Audit again (re-run Review Skill + failed tests)
-   → Repeat until PASS
+   → On PASS: emit a fresh manual checklist → wait for human approve
+   → Repeat until human approves
 ```
 
 **Examples of rule evolution**
@@ -160,6 +167,22 @@ Bug Found
 | Used DB session TZ instead of app layer | Strengthen `timezone-hours.mdc` |
 | Controller called Prisma directly | Strengthen `architecture-boundaries.mdc` |
 | Wrong HTTP for conflict | Strengthen `api-errors.mdc` |
+| Human found env/port/connectivity footgun in manual check | Strengthen setup docs + relevant `.mdc` if it is a recurring agent mistake |
+
+### 5.4 Manual testing gate (required after Review Skill PASS)
+
+1. AI outputs a **numbered step-by-step manual checklist** (plan Validation Strategy + AC; PowerShell notes where needed).
+2. AI **waits** for human confirmation that checks passed.
+3. Until approval: no commit-command handoff.
+
+See always-on rule: [`.cursor/rules/piv-validate-handoff.mdc`](./.cursor/rules/piv-validate-handoff.mdc).
+
+### 5.5 Commit-command handoff (after human approve)
+
+1. Analyze `git status` / `git diff` / `git log`.
+2. Propose **atomic** Conventional Commits.
+3. Output **PowerShell** `git add` + `git commit -m "..."` blocks only.
+4. **Never execute** `git commit` — see [`.cursor/rules/git-commit-standards.mdc`](./.cursor/rules/git-commit-standards.mdc).
 
 ---
 
@@ -191,7 +214,15 @@ Use one plan per row (names indicative):
 
 **After implementation**
 
-> Run the implementation-review skill against `plans/[feature]-plan.md`. Report PASS/FAIL with checklist.
+> Run the implementation-review skill against `plans/[feature]-plan.md`. Report PASS/FAIL with checklist. If PASS, give manual test steps and wait for my approve.
+
+**Manual checks passed**
+
+> Manual checks passed for `plans/[feature]-plan.md`. Give PowerShell git add/commit commands only (do not run commit).
+
+**Bug found in manual testing**
+
+> Manual bug: \<symptoms\>. Treat as evolution: fix → update/create `.mdc` → ai-log → re-audit → new manual checklist.
 
 ---
 
@@ -203,8 +234,10 @@ Use one plan per row (names indicative):
 | `plans/*-plan.md` | Per-feature contracts for [I] |
 | `plans/_TEMPLATE.md` | Plan skeleton |
 | `.cursor/rules/*.mdc` | Always-on / glob-triggered constraints |
+| `.cursor/rules/piv-validate-handoff.mdc` | Manual checklist → approve → commit commands; manual bugs → evolution |
+| `.cursor/rules/git-commit-standards.mdc` | PowerShell commit command handoff only (no auto-commit) |
 | `.cursor/skills/piv-plan/` | How to write plans |
-| `.cursor/skills/implementation-review/` | How to self-audit |
+| `.cursor/skills/implementation-review/` | How to self-audit + post-PASS handoffs |
 | `ai-log.md` | Human log of AI mistakes / pivots |
 | `README.md` | Submission runbook + AI narrative |
 

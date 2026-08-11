@@ -37,4 +37,13 @@ Log entries when:
 - **Rule evolution:** created core `.cursor/rules/*` and review/plan skills
 - **Re-audit result:** n/a
 
+### 2026-08-11 — Post-validate human gates (manual check → approve → commit cmds)
+- **Phase:** V (meta / process)
+- **Feature / plan:** learned after `plans/01-project-scaffold-plan.md` review handoff
+- **What went wrong / what AI proposed:** PIV ended at Review Skill PASS; no forced wait for human manual verification, no standard PowerShell commit handoff, and manual-test defects were not explicitly wired into the same evolution loop as audit FAIL.
+- **Why it was wrong (rule/ADR/PRD):** Process SSOT (`AI_WORKFLOW.md`) under-specified the human-in-the-loop after [V]; risk of “done” without hands-on proof and of AI-authored commits against `git-commit-standards.mdc`.
+- **Pivot / fix:** Require numbered manual checklist + wait for approve; only then emit PowerShell `git add`/`git commit` (never execute); treat manual bugs as Bug → Fix → `.mdc` → ai-log → re-audit → new checklist.
+- **Rule evolution:** created `piv-validate-handoff.mdc`; updated `project-core.mdc`, `git-commit-standards.mdc`, `implementation-review` skill, `AI_WORKFLOW.md` §1/§5/§7/§8
+- **Re-audit result:** n/a (process change)
+
 <!-- Add new entries below -->
