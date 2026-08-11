@@ -20,8 +20,9 @@ async function bootstrap() {
   const swaggerConfig = new DocumentBuilder()
     .setTitle('Unified Service Scheduler')
     .setDescription(
-      'Scenario A booking API — POST /appointments uses a single PostgreSQL ' +
-        'transaction with pessimistic FOR UPDATE on vehicle + candidate bays/techs.',
+      'Scenario A booking API — create uses a single PostgreSQL transaction ' +
+        'with pessimistic FOR UPDATE; GET /availability is a read-only preview ' +
+        '(not a reservation). Get-by-id and list-by-day included.',
     )
     .setVersion('0.0.1')
     .build();

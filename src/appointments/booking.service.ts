@@ -1,20 +1,26 @@
 import { Injectable } from '@nestjs/common';
-import { Prisma, ServiceBay, Technician } from '@prisma/client';
+import { Prisma } from '@prisma/client';
 import { ClockService } from '../common/clock/clock.service';
 import { DEALERSHIP_TIMEZONE } from '../common/clock/clock.constants';
 import { DomainError } from '../common/errors/domain-error';
 import { CreateAppointmentDto } from './dto/create-appointment.dto';
 import { AppointmentCreatedDto } from './dto/appointment-created.dto';
+import { ListAppointmentsQueryDto } from './dto/list-appointments-query.dto';
+import { AppointmentListResponseDto } from './dto/appointment-list-response.dto';
 import {
   BookingRepository,
+  AppointmentAggregate,
   TxClient,
 } from './booking.repository';
-
-type AllocatedPair = { bay: ServiceBay; tech: Technician };
+import {
+  LIST_DEFAULT_LIMIT,
+  LIST_DEFAULT_PAGE,
+} from './list-pagination.constants';
 
 /**
- * Booking orchestration — Design §3.1.
+ * Booking + appointment reads — Design §3.1 / §3.3.
  * Controllers stay thin; locks / overlap / first-fit live here + repository.
+ * FOR UPDATE only on create path.
  */
 @Injectable()
 export class BookingService {
@@ -98,6 +104,57 @@ export class BookingService {
     return this.toCreatedDto(aggregate);
   }
 
+  /** GET /appointments/:id — Design §3.3. */
+  async findById(id: string): Promise<AppointmentCreatedDto> {
+    const aggregate = await this.bookingRepo.findAggregateById(id);
+    if (!aggregate) {
+      throw new DomainError(
+        'APPOINTMENT_NOT_FOUND',
+        `Appointment ${id} not found`,
+      );
+    }
+    return this.toCreatedDto(aggregate);
+  }
+
+  /** GET /appointments list-by-day — Design §3.3 / §10. */
+  async listByDay(
+    query: ListAppointmentsQueryDto,
+  ): Promise<AppointmentListResponseDto> {
+    const dealership = await this.bookingRepo.findDealership(query.dealershipId);
+    if (!dealership) {
+      throw new DomainError(
+        'DEALERSHIP_NOT_FOUND',
+        `Dealership ${query.dealershipId} not found`,
+      );
+    }
+
+    const page = query.page ?? LIST_DEFAULT_PAGE;
+    const limit = query.limit ?? LIST_DEFAULT_LIMIT;
+    const { startUtc, endUtc } = this.clock.localDayUtcBounds(query.date);
+
+    const [total, rows] = await Promise.all([
+      this.bookingRepo.countIntersectingLocalDay(
+        query.dealershipId,
+        startUtc,
+        endUtc,
+      ),
+      this.bookingRepo.findIntersectingLocalDay(
+        query.dealershipId,
+        startUtc,
+        endUtc,
+        (page - 1) * limit,
+        limit,
+      ),
+    ]);
+
+    return {
+      items: rows.map((row) => this.toCreatedDto(row)),
+      page,
+      limit,
+      total,
+    };
+  }
+
   /**
    * Inside interactive txn: candidates → FOR UPDATE (vehicle→bays→techs) →
    * vehicle overlap → first-fit → insert CONFIRMED.
@@ -178,7 +235,13 @@ export class BookingService {
       );
     }
 
-    const pair = await this.firstFitFreePair(tx, bays, techs, args.start, args.end);
+    const pair = await this.bookingRepo.findFirstFitFreePair(
+      tx,
+      bays,
+      techs,
+      args.start,
+      args.end,
+    );
     if (!pair) {
       throw new DomainError(
         'NO_BAY_TECH_COMBINATION',
@@ -212,43 +275,6 @@ export class BookingService {
     }
   }
 
-  /**
-   * Deterministic first-fit: ascending bay id, then ascending tech id;
-   * first pair both free on half-open [start, end).
-   */
-  private async firstFitFreePair(
-    tx: TxClient,
-    baysAsc: ServiceBay[],
-    techsAsc: Technician[],
-    start: Date,
-    end: Date,
-  ): Promise<AllocatedPair | null> {
-    for (const bay of baysAsc) {
-      const bayBusy = await this.bookingRepo.hasBayOverlap(
-        tx,
-        bay.id,
-        start,
-        end,
-      );
-      if (bayBusy) {
-        continue;
-      }
-      for (const tech of techsAsc) {
-        const techBusy = await this.bookingRepo.hasTechnicianOverlap(
-          tx,
-          tech.id,
-          start,
-          end,
-        );
-        if (techBusy) {
-          continue;
-        }
-        return { bay, tech };
-      }
-    }
-    return null;
-  }
-
   private rethrowPersistenceConflicts(err: unknown): never {
     if (err instanceof DomainError) {
       throw err;
@@ -272,9 +298,7 @@ export class BookingService {
     throw err;
   }
 
-  private toCreatedDto(
-    a: NonNullable<Awaited<ReturnType<BookingRepository['findAggregateById']>>>,
-  ): AppointmentCreatedDto {
+  private toCreatedDto(a: AppointmentAggregate): AppointmentCreatedDto {
     return {
       id: a.id,
       status: 'CONFIRMED',

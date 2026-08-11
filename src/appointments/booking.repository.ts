@@ -10,6 +10,9 @@ import { PrismaService } from '../prisma/prisma.service';
 
 export type TxClient = Prisma.TransactionClient;
 
+/** Prisma client or interactive txn — read helpers accept either (NFR-3 shared rules). */
+export type DbClient = PrismaService | TxClient;
+
 export type AppointmentAggregate = Appointment & {
   dealership: { id: string; name: string; timezone: string };
   customer: { id: string; name: string; email: string };
@@ -30,13 +33,42 @@ export type AppointmentAggregate = Appointment & {
   serviceBay: { id: string; code: string; bayType: string };
 };
 
+const aggregateInclude = {
+  dealership: { select: { id: true, name: true, timezone: true } },
+  customer: { select: { id: true, name: true, email: true } },
+  vehicle: {
+    select: {
+      id: true,
+      vin: true,
+      make: true,
+      model: true,
+      year: true,
+    },
+  },
+  serviceType: {
+    select: {
+      id: true,
+      code: true,
+      name: true,
+      durationMinutes: true,
+    },
+  },
+  technician: { select: { id: true, name: true } },
+  serviceBay: { select: { id: true, code: true, bayType: true } },
+} satisfies Prisma.AppointmentInclude;
+
 /**
- * Persistence helpers for the booking interactive transaction.
- * Raw FOR UPDATE stays here (architecture-boundaries / booking-concurrency).
+ * Persistence helpers for booking txn + shared read capacity/list paths.
+ * Raw FOR UPDATE stays here and MUST only be called from the create path.
  */
 @Injectable()
 export class BookingRepository {
   constructor(private readonly prisma: PrismaService) {}
+
+  /** Default read client (no interactive txn). */
+  get readClient(): PrismaService {
+    return this.prisma;
+  }
 
   async runInTransaction<T>(
     fn: (tx: TxClient) => Promise<T>,
@@ -66,11 +98,11 @@ export class BookingRepository {
 
   /** Eligible active bays, ascending id (first-fit order). */
   findEligibleBays(
-    tx: TxClient,
+    db: DbClient,
     dealershipId: string,
     requiredBayType: string,
   ): Promise<ServiceBay[]> {
-    return tx.serviceBay.findMany({
+    return db.serviceBay.findMany({
       where: {
         dealershipId,
         bayType: requiredBayType,
@@ -82,11 +114,11 @@ export class BookingRepository {
 
   /** Qualified active techs (required skill), ascending id. */
   findQualifiedTechnicians(
-    tx: TxClient,
+    db: DbClient,
     dealershipId: string,
     requiredSkillId: string,
   ): Promise<Technician[]> {
-    return tx.technician.findMany({
+    return db.technician.findMany({
       where: {
         dealershipId,
         isActive: true,
@@ -99,6 +131,7 @@ export class BookingRepository {
   /**
    * Mandatory lock order: vehicle → bays ASC → techs ASC.
    * Empty candidate id lists skip that lock step (still lock vehicle).
+   * Create path only — availability MUST NOT call this.
    */
   async acquireBookingLocks(
     tx: TxClient,
@@ -149,12 +182,12 @@ export class BookingRepository {
 
   /** Half-open overlap; CONFIRMED-only occupancy. */
   async hasVehicleOverlap(
-    tx: TxClient,
+    db: DbClient,
     vehicleId: string,
     start: Date,
     end: Date,
   ): Promise<boolean> {
-    const hit = await tx.appointment.findFirst({
+    const hit = await db.appointment.findFirst({
       where: {
         vehicleId,
         status: AppointmentStatus.CONFIRMED,
@@ -167,12 +200,12 @@ export class BookingRepository {
   }
 
   async hasBayOverlap(
-    tx: TxClient,
+    db: DbClient,
     serviceBayId: string,
     start: Date,
     end: Date,
   ): Promise<boolean> {
-    const hit = await tx.appointment.findFirst({
+    const hit = await db.appointment.findFirst({
       where: {
         serviceBayId,
         status: AppointmentStatus.CONFIRMED,
@@ -185,12 +218,12 @@ export class BookingRepository {
   }
 
   async hasTechnicianOverlap(
-    tx: TxClient,
+    db: DbClient,
     technicianId: string,
     start: Date,
     end: Date,
   ): Promise<boolean> {
-    const hit = await tx.appointment.findFirst({
+    const hit = await db.appointment.findFirst({
       where: {
         technicianId,
         status: AppointmentStatus.CONFIRMED,
@@ -200,6 +233,38 @@ export class BookingRepository {
       select: { id: true },
     });
     return hit !== null;
+  }
+
+  /**
+   * Deterministic first-fit: ascending bay id, then ascending tech id;
+   * first pair both free on half-open [start, end). Shared by create + preview.
+   */
+  async findFirstFitFreePair(
+    db: DbClient,
+    baysAsc: ServiceBay[],
+    techsAsc: Technician[],
+    start: Date,
+    end: Date,
+  ): Promise<{ bay: ServiceBay; tech: Technician } | null> {
+    for (const bay of baysAsc) {
+      const bayBusy = await this.hasBayOverlap(db, bay.id, start, end);
+      if (bayBusy) {
+        continue;
+      }
+      for (const tech of techsAsc) {
+        const techBusy = await this.hasTechnicianOverlap(
+          db,
+          tech.id,
+          start,
+          end,
+        );
+        if (techBusy) {
+          continue;
+        }
+        return { bay, tech };
+      }
+    }
+    return null;
   }
 
   createConfirmed(
@@ -226,29 +291,49 @@ export class BookingRepository {
   findAggregateById(id: string): Promise<AppointmentAggregate | null> {
     return this.prisma.appointment.findUnique({
       where: { id },
-      include: {
-        dealership: { select: { id: true, name: true, timezone: true } },
-        customer: { select: { id: true, name: true, email: true } },
-        vehicle: {
-          select: {
-            id: true,
-            vin: true,
-            make: true,
-            model: true,
-            year: true,
-          },
-        },
-        serviceType: {
-          select: {
-            id: true,
-            code: true,
-            name: true,
-            durationMinutes: true,
-          },
-        },
-        technician: { select: { id: true, name: true } },
-        serviceBay: { select: { id: true, code: true, bayType: true } },
-      },
+      include: aggregateInclude,
+    });
+  }
+
+  /**
+   * Appointments for a dealership whose interval intersects half-open local-day
+   * UTC window: startAt < dayEnd AND endAt > dayStart.
+   */
+  private intersectingDayWhere(
+    dealershipId: string,
+    dayStartUtc: Date,
+    dayEndUtc: Date,
+  ): Prisma.AppointmentWhereInput {
+    return {
+      dealershipId,
+      startAt: { lt: dayEndUtc },
+      endAt: { gt: dayStartUtc },
+    };
+  }
+
+  countIntersectingLocalDay(
+    dealershipId: string,
+    dayStartUtc: Date,
+    dayEndUtc: Date,
+  ): Promise<number> {
+    return this.prisma.appointment.count({
+      where: this.intersectingDayWhere(dealershipId, dayStartUtc, dayEndUtc),
+    });
+  }
+
+  findIntersectingLocalDay(
+    dealershipId: string,
+    dayStartUtc: Date,
+    dayEndUtc: Date,
+    skip: number,
+    take: number,
+  ): Promise<AppointmentAggregate[]> {
+    return this.prisma.appointment.findMany({
+      where: this.intersectingDayWhere(dealershipId, dayStartUtc, dayEndUtc),
+      include: aggregateInclude,
+      orderBy: [{ startAt: 'asc' }, { id: 'asc' }],
+      skip,
+      take,
     });
   }
 }
