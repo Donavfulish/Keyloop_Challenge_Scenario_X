@@ -53,7 +53,7 @@ npm run start:dev             # http://localhost:3000
 | URL | Purpose |
 | --- | --- |
 | `http://localhost:3000/health` | Smoke health `{ "status": "ok" }` |
-| `http://localhost:3000/api` | Swagger UI (placeholder OpenAPI; booking routes arrive in later plans) |
+| `http://localhost:3000/api` | Swagger UI — includes `POST /appointments` |
 
 **Defaults:** `PORT=3000`, Compose Postgres on host `5432`,  
 `DATABASE_URL=postgresql://uss:uss@localhost:5432/uss?schema=public`.
@@ -101,34 +101,53 @@ Use these in later Swagger / Postman demos:
 | Skill | `BRAKES` | `a0000000-0000-4000-8000-000000000002` |
 | Skill | `ALIGNMENT` | `a0000000-0000-4000-8000-000000000003` |
 
-**Done (plan 03):** `ClockService` operating-hours / list-by-day bounds helper (no booking HTTP yet).
+**Done (plan 04):** `POST /appointments` atomic booking transaction (pessimistic `FOR UPDATE` on vehicle → candidate bays → techs, half-open overlap, first-fit, `CONFIRMED` insert).
 
-**Not yet (plan 04+):** booking transaction, appointment REST APIs.
+**Not yet (plan 05+):** `GET /availability`, get-by-id, list-by-day.
+
+### Book an appointment
+
+Capacity check + insert run in **one** PostgreSQL interactive transaction with mandatory row locks (vehicle, then bay ids ASC, then tech ids ASC). Concurrent losers get `409` with a stable `code` — no partial appointment rows.
+
+PowerShell example (weekday 09:00 ICT; adjust `startTime` to a future Mon–Fri slot):
+
+```powershell
+$body = @{
+  dealershipId  = "d0000000-0000-4000-8000-000000000001"
+  customerId    = "c0000000-0000-4000-8000-000000000001"
+  vehicleId     = "c1000000-0000-4000-8000-000000000001"
+  serviceTypeId = "b0000000-0000-4000-8000-000000000001"  # OIL_CHANGE
+  startTime     = "2026-09-07T09:00:00+07:00"
+} | ConvertTo-Json
+
+Invoke-RestMethod -Method Post -Uri http://localhost:3000/appointments `
+  -ContentType "application/json" -Body $body
+```
+
+Or use Swagger at `/api` → **appointments** → `POST /appointments`. Same body retry → `409` `DUPLICATE_APPOINTMENT`.
 
 ---
 
 ## Running tests
 
 ```bash
-npm test          # unit: health smoke + clock/hours specs
-# npm run test:e2e  # optional; needs Postgres + .env (AppModule connects via Prisma)
+npm test          # unit + booking integration (needs Postgres + migrate + seed)
+# npm run test:e2e  # optional; needs Postgres + .env
 ```
 
 ---
 
 ## Swagger / Postman demo script
 
-Use seed IDs from seed output or Swagger examples.
+Use seed IDs below (or Swagger examples).
 
-1. **Happy path** — `POST /appointments` (oil change in hours) → `201` with bay + technician.  
-2. **Conflict** — overlapping slot requiring same scarce tech/bay → `409` + stable `code`.  
+1. **Happy path** — `POST /appointments` OIL_CHANGE at weekday 09:00+07:00 → `201` with bay + technician (`GEN-01` + Alex Lube first-fit).  
+2. **Duplicate** — retry identical body → `409` `DUPLICATE_APPOINTMENT`.  
 3. **Vehicle already booked** — overlapping interval same `vehicleId` → `VEHICLE_ALREADY_BOOKED`.  
 4. **Back-to-back** — adjacent half-open intervals → both succeed.  
-5. **Get** — `GET /appointments/:id`.  
-6. **List by day** — `GET /appointments?dealershipId=&date=&page=&limit=`.  
-7. **Availability preview** — `GET /availability` then create (create still re-checks under locks).
-
-<!-- TODO: paste example JSON bodies with real seed UUIDs -->
+5. **Outside hours** — weekend or 16:30+90min ALIGNMENT → `400` `OUTSIDE_OPERATING_HOURS`.  
+6. **Unknown vehicle** — `404` `VEHICLE_NOT_FOUND`.  
+7. **Get / list / availability** — plan **05** (not in this slice).
 
 ---
 
@@ -153,12 +172,12 @@ src/
   app.module.ts
   app.controller.ts       # GET /health
   prisma/                 # PrismaModule / PrismaService
-  appointments/           # stub (booking later)
-  availability/           # stub
+  appointments/           # POST /appointments booking transaction
+  availability/           # stub (plan 05)
   catalog/                # stub
   common/
     clock/                # ClockService — Asia/Ho_Chi_Minh hours + day bounds
-    errors/               # DomainError (codes; HTTP filter later)
+    errors/               # DomainError + DomainExceptionFilter ({ code, message })
 prisma/
   schema.prisma           # Design §4 ERD (resource-level bays/techs, CONFIRMED appointments)
   seed.ts                 # Idempotent catalog + demo fixtures (fixed UUIDs)

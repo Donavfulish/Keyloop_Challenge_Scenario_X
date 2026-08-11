@@ -12,6 +12,7 @@ alwaysApply: false
 - Use `timestamptz` (`DateTime` with `@db.Timestamptz`).
 - Migrations via Prisma Migrate; seed in-repo only (synthetic data; VIN optional on Vehicle for demo).
 - Booking writes must use interactive `$transaction`. Raw `FOR UPDATE` via `$queryRaw` / `$executeRaw` inside that txn.
+- When locking multiple UUID rows with `IN (...)`, cast each id (`${id}::uuid`) — Prisma `join` of bare strings binds as `text` and PostgreSQL rejects `uuid = text`.
 - Map unique violation (`P2002`) → `DUPLICATE_APPOINTMENT`.
 - Never use SQLite for the concurrency demo path.
 - Fixed seed UUIDs must be hex-valid (`0-9a-f` only). Mnemonic prefixes like `v…` fail Prisma `@db.Uuid` inserts (`P2023`).

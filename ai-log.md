@@ -55,4 +55,13 @@ Log entries when:
 - **Rule evolution:** updated `prisma-database.mdc` (hex-valid fixed seed UUIDs)
 - **Re-audit result:** PASS (human manual checklist approved)
 
+### 2026-08-11 — Prisma `FOR UPDATE` IN-list bound UUIDs as text
+- **Phase:** I / V
+- **Feature / plan:** `plans/04-booking-transaction-plan.md`
+- **What went wrong / what AI proposed:** Raw lock SQL used `WHERE id IN (${Prisma.join(bayIds)})` with bare string ids.
+- **Why it was wrong (rule/ADR/PRD):** PostgreSQL typed PKs as `uuid`; Prisma joined params as `text` → `operator does not exist: uuid = text` (P2010); booking txn aborted.
+- **Pivot / fix:** Cast each id: `Prisma.sql\`${id}::uuid\`` inside `Prisma.join` for bay/tech lock queries.
+- **Rule evolution:** updated `prisma-database.mdc` (cast UUID params for multi-row `FOR UPDATE`)
+- **Re-audit result:** PASS (`npm test` 24/24; `npm run build` ok)
+
 <!-- Add new entries below -->
