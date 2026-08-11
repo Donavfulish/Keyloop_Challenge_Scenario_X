@@ -13,6 +13,7 @@ Response error shape: `{ "code": string, "message": string }`.
 | `VALIDATION_ERROR` | 400 |
 | `OUTSIDE_OPERATING_HOURS` | 400 |
 | `*_NOT_FOUND` | 404 |
+| `APPOINTMENT_NOT_FOUND` | 404 |
 | `NO_QUALIFIED_TECH` / `NO_BAY_AVAILABLE` / `NO_BAY_TECH_COMBINATION` | 409 |
 | `VEHICLE_ALREADY_BOOKED` | 409 |
 | `CONFLICT` | 409 |

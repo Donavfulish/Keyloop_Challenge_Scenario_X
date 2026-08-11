@@ -1,4 +1,4 @@
-/** Stable product error codes (PRD §14 / Design §3.4). */
+/** Stable product error codes (PRD §14 / Design §3.4; APPOINTMENT_NOT_FOUND per plan 05). */
 export type DomainErrorCode =
   | 'VALIDATION_ERROR'
   | 'OUTSIDE_OPERATING_HOURS'
@@ -6,6 +6,7 @@ export type DomainErrorCode =
   | 'CUSTOMER_NOT_FOUND'
   | 'VEHICLE_NOT_FOUND'
   | 'SERVICE_TYPE_NOT_FOUND'
+  | 'APPOINTMENT_NOT_FOUND'
   | 'NO_QUALIFIED_TECH'
   | 'NO_BAY_AVAILABLE'
   | 'NO_BAY_TECH_COMBINATION'
@@ -33,6 +34,7 @@ export function httpStatusForDomainCode(code: DomainErrorCode): number {
     case 'CUSTOMER_NOT_FOUND':
     case 'VEHICLE_NOT_FOUND':
     case 'SERVICE_TYPE_NOT_FOUND':
+    case 'APPOINTMENT_NOT_FOUND':
       return 404;
     case 'NO_QUALIFIED_TECH':
     case 'NO_BAY_AVAILABLE':
