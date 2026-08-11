@@ -27,6 +27,7 @@ pnpm-debug.log*
 # Prisma (keep schema/migrations/seed; ignore local engines/cache)
 prisma/*.db
 prisma/*.db-journal
+prisma/generated/
 
 # Test / temp
 tmp/

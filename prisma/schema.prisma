@@ -1,0 +1,19 @@
+// Minimal scaffold schema — full ERD arrives in plan 02.
+// Runtime DB path is PostgreSQL only (no SQLite).
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+/// Placeholder so `prisma generate` is clean; removed/replaced in schema+seed (02).
+model ScaffoldProbe {
+  id        String   @id @default(cuid())
+  createdAt DateTime @default(now()) @db.Timestamptz
+
+  @@map("_scaffold_probe")
+}

@@ -1,0 +1,23 @@
+# Local PostgreSQL only — modular monolith speaks to this DB via DATABASE_URL.
+# No Redis / app container in v1 (Design ADR-1).
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: uss-postgres
+    restart: unless-stopped
+    ports:
+      - '${POSTGRES_PORT:-5432}:5432'
+    environment:
+      POSTGRES_USER: uss
+      POSTGRES_PASSWORD: uss
+      POSTGRES_DB: uss
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U uss -d uss']
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  postgres_data:
