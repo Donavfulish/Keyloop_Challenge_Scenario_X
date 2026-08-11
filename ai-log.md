@@ -46,4 +46,13 @@ Log entries when:
 - **Rule evolution:** created `piv-validate-handoff.mdc`; updated `project-core.mdc`, `git-commit-standards.mdc`, `implementation-review` skill, `AI_WORKFLOW.md` §1/§5/§7/§8
 - **Re-audit result:** n/a (process change)
 
+### 2026-08-11 — Seed UUID mnemonic broke `@db.Uuid`
+- **Phase:** I / V
+- **Feature / plan:** `plans/02-schema-seed-plan.md`
+- **What went wrong / what AI proposed:** Stable vehicle id `v0000000-…` used a non-hex prefix for readability.
+- **Why it was wrong (rule/ADR/PRD):** Design §4.1 uses `uuid` PKs; PostgreSQL/Prisma reject non-hex UUID strings (`P2023`).
+- **Pivot / fix:** Replaced with hex-valid `c1000000-…`; documented in README; seed re-run idempotent.
+- **Rule evolution:** updated `prisma-database.mdc` (hex-valid fixed seed UUIDs)
+- **Re-audit result:** PASS (human manual checklist approved)
+
 <!-- Add new entries below -->

@@ -14,3 +14,4 @@ alwaysApply: false
 - Booking writes must use interactive `$transaction`. Raw `FOR UPDATE` via `$queryRaw` / `$executeRaw` inside that txn.
 - Map unique violation (`P2002`) → `DUPLICATE_APPOINTMENT`.
 - Never use SQLite for the concurrency demo path.
+- Fixed seed UUIDs must be hex-valid (`0-9a-f` only). Mnemonic prefixes like `v…` fail Prisma `@db.Uuid` inserts (`P2023`).
