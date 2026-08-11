@@ -75,7 +75,7 @@ then `docker compose up -d` again.
 | `npx prisma db seed` / `npm run prisma:seed` | Upsert catalog + demo resources (safe to re-run) |
 | `npx prisma migrate reset` | Drop schema, re-apply migrations, then seed (full local refresh) |
 
-**Timezone note:** seed sets dealership `timezone = Asia/Ho_Chi_Minh` as **data** only. Operating-hours evaluation stays app-layer (plan **03**); no hours math in seed/SQL.
+**Timezone note:** seed sets dealership `timezone = Asia/Ho_Chi_Minh` as **data** only. Operating-hours evaluation is app-layer via `ClockService` (`src/common/clock/`): Mon–Fri **08:00–17:00** `Asia/Ho_Chi_Minh`, entire half-open `[start, end)` must fit (finish by 17:00). Persisted times remain UTC `timestamptz`; no DB session timezone. See `plans/03-clock-hours-plan.md`.
 
 **Appointments:** seed writes **zero** appointment rows so booking/availability plans start from empty capacity.
 
@@ -101,14 +101,16 @@ Use these in later Swagger / Postman demos:
 | Skill | `BRAKES` | `a0000000-0000-4000-8000-000000000002` |
 | Skill | `ALIGNMENT` | `a0000000-0000-4000-8000-000000000003` |
 
-**Not yet (plan 03+):** clock/hours helper, booking transaction, appointment REST APIs.
+**Done (plan 03):** `ClockService` operating-hours / list-by-day bounds helper (no booking HTTP yet).
+
+**Not yet (plan 04+):** booking transaction, appointment REST APIs.
 
 ---
 
 ## Running tests
 
 ```bash
-npm test          # unit smoke (health)
+npm test          # unit: health smoke + clock/hours specs
 # npm run test:e2e  # optional; needs Postgres + .env (AppModule connects via Prisma)
 ```
 
@@ -154,7 +156,9 @@ src/
   appointments/           # stub (booking later)
   availability/           # stub
   catalog/                # stub
-  common/                 # cross-cutting later
+  common/
+    clock/                # ClockService — Asia/Ho_Chi_Minh hours + day bounds
+    errors/               # DomainError (codes; HTTP filter later)
 prisma/
   schema.prisma           # Design §4 ERD (resource-level bays/techs, CONFIRMED appointments)
   seed.ts                 # Idempotent catalog + demo fixtures (fixed UUIDs)
