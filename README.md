@@ -44,6 +44,8 @@ cp .env.example .env
 docker compose up -d          # Postgres on localhost:5432 (override POSTGRES_PORT if busy)
 npm install
 npx prisma generate           # or: npm run prisma:generate
+npx prisma migrate dev        # or: npm run prisma:migrate — applies domain schema
+npx prisma db seed            # or: npm run prisma:seed — idempotent upserts
 
 npm run start:dev             # http://localhost:3000
 ```
@@ -51,7 +53,7 @@ npm run start:dev             # http://localhost:3000
 | URL | Purpose |
 | --- | --- |
 | `http://localhost:3000/health` | Smoke health `{ "status": "ok" }` |
-| `http://localhost:3000/api` | Swagger UI (placeholder OpenAPI) |
+| `http://localhost:3000/api` | Swagger UI (placeholder OpenAPI; booking routes arrive in later plans) |
 
 **Defaults:** `PORT=3000`, Compose Postgres on host `5432`,  
 `DATABASE_URL=postgresql://uss:uss@localhost:5432/uss?schema=public`.
@@ -65,7 +67,41 @@ DATABASE_URL=postgresql://uss:uss@localhost:5433/uss?schema=public
 
 then `docker compose up -d` again.
 
-**Not yet (plan 02+):** `prisma migrate` / domain ERD, `db seed`, appointment APIs.
+### Migrate + seed
+
+| Command | Purpose |
+| --- | --- |
+| `npx prisma migrate dev` / `npm run prisma:migrate` | Apply Prisma migrations to Compose Postgres |
+| `npx prisma db seed` / `npm run prisma:seed` | Upsert catalog + demo resources (safe to re-run) |
+| `npx prisma migrate reset` | Drop schema, re-apply migrations, then seed (full local refresh) |
+
+**Timezone note:** seed sets dealership `timezone = Asia/Ho_Chi_Minh` as **data** only. Operating-hours evaluation stays app-layer (plan **03**); no hours math in seed/SQL.
+
+**Appointments:** seed writes **zero** appointment rows so booking/availability plans start from empty capacity.
+
+### Seed identifiers (stable UUIDs)
+
+Use these in later Swagger / Postman demos:
+
+| Entity | Code / label | UUID |
+| --- | --- | --- |
+| Dealership | Keyloop Demo Dealership HCMC | `d0000000-0000-4000-8000-000000000001` |
+| Customer | Demo Customer | `c0000000-0000-4000-8000-000000000001` |
+| Vehicle | Toyota Corolla 2022 (`DEMOVIN0000000001`) | `c1000000-0000-4000-8000-000000000001` |
+| Service type | `OIL_CHANGE` (60m, LUBE, GENERAL) | `b0000000-0000-4000-8000-000000000001` |
+| Service type | `BRAKE_INSPECT` (60m, BRAKES, GENERAL) | `b0000000-0000-4000-8000-000000000002` |
+| Service type | `ALIGNMENT` (90m, ALIGNMENT, ALIGNMENT) | `b0000000-0000-4000-8000-000000000003` |
+| Bay | `GEN-01` GENERAL | `e0000000-0000-4000-8000-000000000001` |
+| Bay | `GEN-02` GENERAL | `e0000000-0000-4000-8000-000000000002` |
+| Bay | `ALN-01` ALIGNMENT | `e0000000-0000-4000-8000-000000000003` |
+| Technician | Alex Lube (`LUBE`) | `f0000000-0000-4000-8000-000000000001` |
+| Technician | Bailey Brakes (`BRAKES`) | `f0000000-0000-4000-8000-000000000002` |
+| Technician | Casey Alignment (`ALIGNMENT`) | `f0000000-0000-4000-8000-000000000003` |
+| Skill | `LUBE` | `a0000000-0000-4000-8000-000000000001` |
+| Skill | `BRAKES` | `a0000000-0000-4000-8000-000000000002` |
+| Skill | `ALIGNMENT` | `a0000000-0000-4000-8000-000000000003` |
+
+**Not yet (plan 03+):** clock/hours helper, booking transaction, appointment REST APIs.
 
 ---
 
@@ -120,7 +156,9 @@ src/
   catalog/                # stub
   common/                 # cross-cutting later
 prisma/
-  schema.prisma           # PostgreSQL datasource + scaffold placeholder model
+  schema.prisma           # Design §4 ERD (resource-level bays/techs, CONFIRMED appointments)
+  seed.ts                 # Idempotent catalog + demo fixtures (fixed UUIDs)
+  migrations/             # Prisma Migrate history
 plans/
 docker-compose.yml        # PostgreSQL only
 .env.example
