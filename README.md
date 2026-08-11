@@ -53,7 +53,7 @@ npm run start:dev             # http://localhost:3000
 | URL | Purpose |
 | --- | --- |
 | `http://localhost:3000/health` | Smoke health `{ "status": "ok" }` |
-| `http://localhost:3000/api` | Swagger UI — includes `POST /appointments` |
+| `http://localhost:3000/api` | Swagger UI — create, availability preview, get, list |
 
 **Defaults:** `PORT=3000`, Compose Postgres on host `5432`,  
 `DATABASE_URL=postgresql://uss:uss@localhost:5432/uss?schema=public`.
@@ -101,9 +101,9 @@ Use these in later Swagger / Postman demos:
 | Skill | `BRAKES` | `a0000000-0000-4000-8000-000000000002` |
 | Skill | `ALIGNMENT` | `a0000000-0000-4000-8000-000000000003` |
 
-**Done (plan 04):** `POST /appointments` atomic booking transaction (pessimistic `FOR UPDATE` on vehicle → candidate bays → techs, half-open overlap, first-fit, `CONFIRMED` insert).
+**Done (plan 04–05):** `POST /appointments` atomic booking; `GET /availability` read-only preview; `GET /appointments/:id`; `GET /appointments` list-by-day (paginated).
 
-**Not yet (plan 05+):** `GET /availability`, get-by-id, list-by-day.
+**Not yet (plan 06+):** observability polish, exhaustive concurrency matrix.
 
 ### Book an appointment
 
@@ -126,12 +126,28 @@ Invoke-RestMethod -Method Post -Uri http://localhost:3000/appointments `
 
 Or use Swagger at `/api` → **appointments** → `POST /appointments`. Same body retry → `409` `DUPLICATE_APPOINTMENT`.
 
+### Preview / Get / List
+
+Availability is **informational only** — same capacity rules as create, but no locks/writes. Create always re-checks under `FOR UPDATE`.
+
+```powershell
+# Preview free OIL_CHANGE slot
+Invoke-RestMethod "http://localhost:3000/availability?dealershipId=d0000000-0000-4000-8000-000000000001&vehicleId=c1000000-0000-4000-8000-000000000001&serviceTypeId=b0000000-0000-4000-8000-000000000001&startTime=2026-09-07T09:00:00%2B07:00"
+
+# After create — copy $id from POST response
+Invoke-RestMethod "http://localhost:3000/appointments/$id"
+
+# List that local day (Asia/Ho_Chi_Minh calendar date)
+Invoke-RestMethod "http://localhost:3000/appointments?dealershipId=d0000000-0000-4000-8000-000000000001&date=2026-09-07&page=1&limit=20"
+```
+
+Swagger tags: **availability** (`GET /availability`), **appointments** (POST + GET by id + GET list).
 ---
 
 ## Running tests
 
 ```bash
-npm test          # unit + booking integration (needs Postgres + migrate + seed)
+npm test          # unit + booking/availability integration (needs Postgres + migrate + seed)
 # npm run test:e2e  # optional; needs Postgres + .env
 ```
 
@@ -147,8 +163,9 @@ Use seed IDs below (or Swagger examples).
 4. **Back-to-back** — adjacent half-open intervals → both succeed.  
 5. **Outside hours** — weekend or 16:30+90min ALIGNMENT → `400` `OUTSIDE_OPERATING_HOURS`.  
 6. **Unknown vehicle** — `404` `VEHICLE_NOT_FOUND`.  
-7. **Get / list / availability** — plan **05** (not in this slice).
-
+7. **Preview** — `GET /availability` free OIL_CHANGE → `available: true` + suggested bay/tech; after create, same slot → `available: false` + `VEHICLE_ALREADY_BOOKED` (or a `NO_*` reason).  
+8. **Get** — `GET /appointments/{id}` → aggregate; unknown UUID → `404` `APPOINTMENT_NOT_FOUND`.  
+9. **List** — `GET /appointments?dealershipId=…&date=2026-09-07&page=1&limit=20` → includes created rows + `{ page, limit, total }`.
 ---
 
 ## API surface (v1)
@@ -172,8 +189,8 @@ src/
   app.module.ts
   app.controller.ts       # GET /health
   prisma/                 # PrismaModule / PrismaService
-  appointments/           # POST /appointments booking transaction
-  availability/           # stub (plan 05)
+  appointments/           # POST create + GET by id + GET list-by-day
+  availability/           # GET /availability read-only preview
   catalog/                # stub
   common/
     clock/                # ClockService — Asia/Ho_Chi_Minh hours + day bounds

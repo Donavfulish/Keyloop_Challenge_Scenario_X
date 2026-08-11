@@ -64,4 +64,13 @@ Log entries when:
 - **Rule evolution:** updated `prisma-database.mdc` (cast UUID params for multi-row `FOR UPDATE`)
 - **Re-audit result:** PASS (`npm test` 24/24; `npm run build` ok)
 
+### 2026-08-11 — Parallel Jest workers raced shared Postgres fixtures
+- **Phase:** V
+- **Feature / plan:** `plans/05-availability-get-list-plan.md`
+- **What went wrong / what AI proposed:** Default parallel Jest ran booking + availability + get/list integration suites concurrently against one Compose DB.
+- **Why it was wrong (rule/ADR/PRD):** Shared `deleteMany` / seed mutations produced false `DUPLICATE_APPOINTMENT`, lock `CONFLICT`, and wrong availability reason codes — flaky validate against plan AC.
+- **Pivot / fix:** `npm test` → `jest --runInBand` (watch/cov too).
+- **Rule evolution:** updated `testing-standards.mdc` (serial integration runs for shared Postgres)
+- **Re-audit result:** PASS (`npm test` 37/37; `npm run build` ok)
+
 <!-- Add new entries below -->
