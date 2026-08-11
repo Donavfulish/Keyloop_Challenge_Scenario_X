@@ -13,3 +13,4 @@ alwaysApply: false
 - Deterministic seeds/fixtures; no live network.
 - Name tests by behavior: `rejects when vehicle already booked overlapping interval`.
 - When a bug escapes, add a regression test **and** evolve the related `.mdc` rule.
+- Integration specs that share Compose Postgres (booking / availability / get-list) must run **serially** (`jest --runInBand` / `maxWorkers: 1`). Parallel Jest workers race on `deleteMany` / fixture rows and produce false `DUPLICATE_APPOINTMENT`, lock `CONFLICT`, or wrong availability reasons.
