@@ -101,9 +101,7 @@ Use these in later Swagger / Postman demos:
 | Skill | `BRAKES` | `a0000000-0000-4000-8000-000000000002` |
 | Skill | `ALIGNMENT` | `a0000000-0000-4000-8000-000000000003` |
 
-**Done (plan 04–06):** `POST /appointments` atomic booking; `GET /availability` read-only preview; `GET /appointments/:id`; `GET /appointments` list-by-day (paginated); request-id correlation; booking outcome logs + `GET /metrics` Prometheus text.
-
-**Not yet (plan 07+):** exhaustive concurrency matrix.
+**Done (plan 04–07):** `POST /appointments` atomic booking; `GET /availability` read-only preview; `GET /appointments/:id`; `GET /appointments` list-by-day (paginated); request-id correlation; booking outcome logs + `GET /metrics` Prometheus text; concurrency matrix + HTTP parallel-create proof (plan 07).
 
 ### Book an appointment
 
@@ -165,10 +163,28 @@ Invoke-RestMethod http://localhost:3000/metrics
 
 ## Running tests
 
+Needs Compose Postgres up, migrate, and seed (see above). Suites that share that DB run **serially** (`jest --runInBand`).
+
 ```bash
-npm test          # unit + booking/availability integration (needs Postgres + migrate + seed)
-# npm run test:e2e  # optional; needs Postgres + .env
+npm test            # unit + booking/availability/read/observability integration
+npm run test:e2e    # HTTP smoke + parallel POST /appointments concurrency proof
 ```
+
+### PRD §12 AC → spec traceability
+
+| Acceptance focus | Spec(s) |
+| --- | --- |
+| Happy path + first-fit (OIL_CHANGE / ALIGNMENT bay+skill) | `booking.service.spec.ts` |
+| Qualification / inactive tech → `NO_QUALIFIED_TECH` | `booking.service.spec.ts`, `availability.service.spec.ts` |
+| Bay type / inactive bay → `NO_BAY_AVAILABLE` | `booking.service.spec.ts`, `availability.service.spec.ts` |
+| Half-open overlap + vehicle conflict | `booking.service.spec.ts`, `availability.service.spec.ts` |
+| Natural-key idempotency (`DUPLICATE_APPOINTMENT`) | `booking.service.spec.ts` (sequential + parallel) |
+| Operating hours / weekend / finish-at-17:00 / overrun | `clock.service.spec.ts` (+ booking outside-hours cases) |
+| Confirmed record get / list-by-day | `appointments.read.spec.ts` |
+| Concurrency — same vehicle overlap (1 winner) | `booking.service.spec.ts` |
+| Concurrency — scarce tech / scarce bay (1 winner) | `booking.service.spec.ts` |
+| Concurrency — N≥3 overlapping same vehicle | `booking.service.spec.ts` |
+| Concurrency — HTTP parallel `POST` → one `201` + one `409` `{code,message}` | `test/appointments-concurrency.e2e-spec.ts` |
 
 ---
 
