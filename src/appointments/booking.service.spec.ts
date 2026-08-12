@@ -3,9 +3,9 @@ import { randomUUID } from 'crypto';
 import { config as loadEnv } from 'dotenv';
 import { resolve } from 'path';
 import { SEED_IDS } from '../../prisma/seed-ids';
+import { assertSingleWinner } from '../../test/helpers/concurrency';
 import { CLOCK_NOW } from '../common/clock/clock.constants';
 import { ClockService } from '../common/clock/clock.service';
-import { DomainError } from '../common/errors/domain-error';
 import { BookingMetrics } from '../common/metrics/booking-metrics';
 import { PrismaModule } from '../prisma/prisma.module';
 import { PrismaService } from '../prisma/prisma.service';
@@ -14,9 +14,12 @@ import { BookingService } from './booking.service';
 import { CreateAppointmentDto } from './dto/create-appointment.dto';
 
 loadEnv({ path: resolve(__dirname, '../../.env') });
+
+const SEED_TECH_IDS = Object.values(SEED_IDS.technicians);
+
 /**
  * Integration tests against Compose Postgres (DATABASE_URL).
- * Requires migrate + seed. Cleans appointments between cases.
+ * Requires migrate + seed. Cleans appointments + temp fixtures between cases.
  */
 describe('BookingService (integration)', () => {
   /** Monday 07:00 ICT — before operating open; bookings use later weekday slots. */
@@ -37,6 +40,21 @@ describe('BookingService (integration)', () => {
     startTime: '2026-09-07T09:00:00+07:00',
     ...overrides,
   });
+
+  async function createTempVehicle(vinSuffix: string): Promise<string> {
+    const id = randomUUID();
+    await prisma.vehicle.create({
+      data: {
+        id,
+        customerId: SEED_IDS.customer,
+        vin: `DEMOVIN0000000${vinSuffix}`,
+        make: 'Honda',
+        model: 'Civic',
+        year: 2021,
+      },
+    });
+    return id;
+  }
 
   beforeAll(async () => {
     moduleRef = await Test.createTestingModule({
@@ -64,6 +82,15 @@ describe('BookingService (integration)', () => {
   beforeEach(async () => {
     metrics.reset();
     await prisma.appointment.deleteMany();
+    await prisma.technicianSkill.deleteMany({
+      where: { technicianId: { notIn: [...SEED_TECH_IDS] } },
+    });
+    await prisma.technician.deleteMany({
+      where: { id: { notIn: [...SEED_TECH_IDS] } },
+    });
+    await prisma.vehicle.deleteMany({
+      where: { id: { not: SEED_IDS.vehicle } },
+    });
     await prisma.serviceBay.updateMany({
       where: { dealershipId: SEED_IDS.dealership },
       data: { isActive: true },
@@ -86,6 +113,21 @@ describe('BookingService (integration)', () => {
     expect(created.endTime).toBe('2026-09-07T03:00:00.000Z');
   });
 
+  it('creates ALIGNMENT with matching ALIGNMENT bay + skill (first-fit)', async () => {
+    const created = await booking.create(
+      oilChangeBody({
+        serviceTypeId: SEED_IDS.serviceTypes.ALIGNMENT,
+        startTime: '2026-09-07T09:00:00+07:00',
+      }),
+    );
+
+    expect(created.status).toBe('CONFIRMED');
+    expect(created.serviceBay.id).toBe(SEED_IDS.bays.ALN_01);
+    expect(created.technician.id).toBe(SEED_IDS.technicians.caseyAlign);
+    expect(created.serviceType.durationMinutes).toBe(90);
+    expect(created.endTime).toBe('2026-09-07T03:30:00.000Z');
+  });
+
   it('rejects past / outside hours with OUTSIDE_OPERATING_HOURS', async () => {
     await expect(
       booking.create(oilChangeBody({ startTime: '2026-09-05T09:00:00+07:00' })),
@@ -99,6 +141,8 @@ describe('BookingService (integration)', () => {
         }),
       ),
     ).rejects.toMatchObject({ code: 'OUTSIDE_OPERATING_HOURS' });
+
+    expect(await prisma.appointment.count()).toBe(0);
   });
 
   it('rejects unknown refs with correct *_NOT_FOUND codes', async () => {
@@ -129,6 +173,8 @@ describe('BookingService (integration)', () => {
         oilChangeBody({ startTime: '2026-09-07T09:30:00+07:00' }),
       ),
     ).rejects.toMatchObject({ code: 'VEHICLE_ALREADY_BOOKED' });
+
+    expect(await prisma.appointment.count()).toBe(1);
   });
 
   it('allows adjacent back-to-back half-open intervals', async () => {
@@ -153,6 +199,7 @@ describe('BookingService (integration)', () => {
     await expect(booking.create(oilChangeBody())).rejects.toMatchObject({
       code: 'NO_QUALIFIED_TECH',
     });
+    expect(await prisma.appointment.count()).toBe(0);
   });
 
   it('rejects when no bay of required type remains', async () => {
@@ -169,20 +216,11 @@ describe('BookingService (integration)', () => {
         }),
       ),
     ).rejects.toMatchObject({ code: 'NO_BAY_AVAILABLE' });
+    expect(await prisma.appointment.count()).toBe(0);
   });
 
   it('rejects when candidates exist but no free bay+tech pair', async () => {
-    const otherVehicleId = randomUUID();
-    await prisma.vehicle.create({
-      data: {
-        id: otherVehicleId,
-        customerId: SEED_IDS.customer,
-        vin: 'DEMOVIN0000000099',
-        make: 'Honda',
-        model: 'Civic',
-        year: 2021,
-      },
-    });
+    const otherVehicleId = await createTempVehicle('099');
 
     await booking.create(
       oilChangeBody({
@@ -197,10 +235,7 @@ describe('BookingService (integration)', () => {
       ),
     ).rejects.toMatchObject({ code: 'NO_BAY_TECH_COMBINATION' });
 
-    await prisma.appointment.deleteMany({
-      where: { vehicleId: otherVehicleId },
-    });
-    await prisma.vehicle.delete({ where: { id: otherVehicleId } });
+    expect(await prisma.appointment.count()).toBe(1);
   });
 
   it('rejects identical natural key with DUPLICATE_APPOINTMENT', async () => {
@@ -210,6 +245,7 @@ describe('BookingService (integration)', () => {
     await expect(booking.create(body)).rejects.toMatchObject({
       code: 'DUPLICATE_APPOINTMENT',
     });
+    expect(await prisma.appointment.count()).toBe(1);
   });
 
   it('parallel creates on overlapping vehicle: exactly one winner', async () => {
@@ -221,31 +257,12 @@ describe('BookingService (integration)', () => {
       booking.create(bodyB),
     ]);
 
-    const fulfilled = results.filter((r) => r.status === 'fulfilled');
-    const rejected = results.filter((r) => r.status === 'rejected');
-
-    expect(fulfilled).toHaveLength(1);
-    expect(rejected).toHaveLength(1);
-    const err = (rejected[0] as PromiseRejectedResult).reason as DomainError;
-    expect(err).toBeInstanceOf(DomainError);
-    expect(err.code).toBe('VEHICLE_ALREADY_BOOKED');
-
-    const count = await prisma.appointment.count();
-    expect(count).toBe(1);
+    assertSingleWinner(results, 'VEHICLE_ALREADY_BOOKED');
+    expect(await prisma.appointment.count()).toBe(1);
   });
 
   it('parallel creates competing for same scarce tech: exactly one winner', async () => {
-    const otherVehicleId = randomUUID();
-    await prisma.vehicle.create({
-      data: {
-        id: otherVehicleId,
-        customerId: SEED_IDS.customer,
-        vin: 'DEMOVIN0000000098',
-        make: 'Mazda',
-        model: '3',
-        year: 2020,
-      },
-    });
+    const otherVehicleId = await createTempVehicle('098');
 
     const start = '2026-09-07T15:00:00+07:00';
     const results = await Promise.allSettled([
@@ -255,16 +272,68 @@ describe('BookingService (integration)', () => {
       ),
     ]);
 
-    const fulfilled = results.filter((r) => r.status === 'fulfilled');
-    const rejected = results.filter((r) => r.status === 'rejected');
+    assertSingleWinner(results, 'NO_BAY_TECH_COMBINATION');
+    expect(await prisma.appointment.count()).toBe(1);
+  });
 
-    expect(fulfilled).toHaveLength(1);
-    expect(rejected).toHaveLength(1);
-    const err = (rejected[0] as PromiseRejectedResult).reason as DomainError;
-    expect(err.code).toBe('NO_BAY_TECH_COMBINATION');
+  it('parallel creates competing for same scarce bay: exactly one winner', async () => {
+    // One GENERAL bay + two LUBE techs → bay is the scarce resource.
+    await prisma.serviceBay.update({
+      where: { id: SEED_IDS.bays.GEN_02 },
+      data: { isActive: false },
+    });
+    const extraTechId = randomUUID();
+    await prisma.technician.create({
+      data: {
+        id: extraTechId,
+        dealershipId: SEED_IDS.dealership,
+        name: 'Extra Lube',
+        isActive: true,
+        technicianSkills: {
+          create: { skillId: SEED_IDS.skills.LUBE },
+        },
+      },
+    });
+    const otherVehicleId = await createTempVehicle('097');
 
-    await prisma.appointment.deleteMany();
-    await prisma.vehicle.delete({ where: { id: otherVehicleId } });
+    const start = '2026-09-07T12:00:00+07:00';
+    const results = await Promise.allSettled([
+      booking.create(oilChangeBody({ startTime: start })),
+      booking.create(
+        oilChangeBody({ vehicleId: otherVehicleId, startTime: start }),
+      ),
+    ]);
+
+    // Bay still in candidate set but occupied → NO_BAY_TECH_COMBINATION (Design §3.2).
+    assertSingleWinner(results, 'NO_BAY_TECH_COMBINATION');
+    expect(await prisma.appointment.count()).toBe(1);
+  });
+
+  it('parallel identical natural key: exactly one insert + DUPLICATE_APPOINTMENT', async () => {
+    const body = oilChangeBody({ startTime: '2026-09-07T08:00:00+07:00' });
+
+    const results = await Promise.allSettled([
+      booking.create(body),
+      booking.create(body),
+    ]);
+
+    assertSingleWinner(results, 'DUPLICATE_APPOINTMENT');
+    expect(await prisma.appointment.count()).toBe(1);
+  });
+
+  it('N≥3 parallel overlapping same vehicle: exactly one winner', async () => {
+    const bodies = [
+      oilChangeBody({ startTime: '2026-09-07T09:00:00+07:00' }),
+      oilChangeBody({ startTime: '2026-09-07T09:15:00+07:00' }),
+      oilChangeBody({ startTime: '2026-09-07T09:30:00+07:00' }),
+    ];
+
+    const results = await Promise.allSettled(
+      bodies.map((body) => booking.create(body)),
+    );
+
+    assertSingleWinner(results, 'VEHICLE_ALREADY_BOOKED');
+    expect(await prisma.appointment.count()).toBe(1);
   });
 
   it('increments appointments_created_total on successful create', async () => {
