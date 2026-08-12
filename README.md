@@ -101,9 +101,9 @@ Use these in later Swagger / Postman demos:
 | Skill | `BRAKES` | `a0000000-0000-4000-8000-000000000002` |
 | Skill | `ALIGNMENT` | `a0000000-0000-4000-8000-000000000003` |
 
-**Done (plan 04–05):** `POST /appointments` atomic booking; `GET /availability` read-only preview; `GET /appointments/:id`; `GET /appointments` list-by-day (paginated).
+**Done (plan 04–06):** `POST /appointments` atomic booking; `GET /availability` read-only preview; `GET /appointments/:id`; `GET /appointments` list-by-day (paginated); request-id correlation; booking outcome logs + `GET /metrics` Prometheus text.
 
-**Not yet (plan 06+):** observability polish, exhaustive concurrency matrix.
+**Not yet (plan 07+):** exhaustive concurrency matrix.
 
 ### Book an appointment
 
@@ -142,6 +142,25 @@ Invoke-RestMethod "http://localhost:3000/appointments?dealershipId=d0000000-0000
 ```
 
 Swagger tags: **availability** (`GET /availability`), **appointments** (POST + GET by id + GET list).
+
+### Observability
+
+Lightweight Design §7 strategy (no full OpenTelemetry / Jaeger / Grafana):
+
+| Concern | Behavior |
+| --- | --- |
+| **Request id** | Optional inbound `X-Request-Id` (non-empty) is honored; otherwise a UUID is generated. The same value is set on every HTTP response (including errors). |
+| **Booking logs** | Nest structured logger on `POST /appointments` only: `requestId`, `route`, `dealershipId`, `vehicleId`, `appointmentId` (when created), `outcome` ∈ `{created\|conflict\|validation\|not_found}`, `errorCode` (on reject), `durationMs`, and on success `bayId` / `technicianId`. Ids only — no PII fields. |
+| **Metrics** | In-process Prometheus text at **`GET /metrics`**: `appointments_created_total`, `appointments_rejected_total{code}`, `booking_transaction_duration_ms` (histogram). |
+
+```powershell
+# Correlation demo
+Invoke-WebRequest http://localhost:3000/health | Select-Object -ExpandProperty Headers
+Invoke-WebRequest http://localhost:3000/health -Headers @{ 'X-Request-Id' = 'demo-42' } | Select-Object -ExpandProperty Headers
+
+# Scrape booking metrics after a few creates / rejects
+Invoke-RestMethod http://localhost:3000/metrics
+```
 ---
 
 ## Running tests
@@ -166,6 +185,8 @@ Use seed IDs below (or Swagger examples).
 7. **Preview** — `GET /availability` free OIL_CHANGE → `available: true` + suggested bay/tech; after create, same slot → `available: false` + `VEHICLE_ALREADY_BOOKED` (or a `NO_*` reason).  
 8. **Get** — `GET /appointments/{id}` → aggregate; unknown UUID → `404` `APPOINTMENT_NOT_FOUND`.  
 9. **List** — `GET /appointments?dealershipId=…&date=2026-09-07&page=1&limit=20` → includes created rows + `{ page, limit, total }`.
+
+Responses include `X-Request-Id`. After creates/rejects, `GET /metrics` shows counter increments.
 ---
 
 ## API surface (v1)
@@ -195,6 +216,9 @@ src/
   common/
     clock/                # ClockService — Asia/Ho_Chi_Minh hours + day bounds
     errors/               # DomainError + DomainExceptionFilter ({ code, message })
+    request-id/           # X-Request-Id middleware + ALS
+    metrics/              # BookingMetrics + GET /metrics Prometheus text
+    observability/        # Booking outcome taxonomy helpers
 prisma/
   schema.prisma           # Design §4 ERD (resource-level bays/techs, CONFIRMED appointments)
   seed.ts                 # Idempotent catalog + demo fixtures (fixed UUIDs)
