@@ -1,16 +1,24 @@
 import { Controller, Get, Query } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
+  ApiHeader,
   ApiNotFoundResponse,
   ApiOkResponse,
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
+import { ApiErrorBodyDto } from '../common/errors/api-error-body.dto';
 import { AvailabilityService } from './availability.service';
 import { AvailabilityQueryDto } from './dto/availability-query.dto';
 import { AvailabilityResponseDto } from './dto/availability-response.dto';
 
 @ApiTags('availability')
+@ApiHeader({
+  name: 'X-Request-Id',
+  required: false,
+  description:
+    'Optional correlation id. Honored when non-empty; otherwise a UUID is generated. Echoed on every response.',
+})
 @Controller('availability')
 export class AvailabilityController {
   constructor(private readonly availabilityService: AvailabilityService) {}
@@ -27,10 +35,12 @@ export class AvailabilityController {
   @ApiOkResponse({ type: AvailabilityResponseDto })
   @ApiBadRequestResponse({
     description: 'VALIDATION_ERROR | OUTSIDE_OPERATING_HOURS',
+    type: ApiErrorBodyDto,
   })
   @ApiNotFoundResponse({
     description:
       'DEALERSHIP_NOT_FOUND | VEHICLE_NOT_FOUND | SERVICE_TYPE_NOT_FOUND',
+    type: ApiErrorBodyDto,
   })
   preview(
     @Query() query: AvailabilityQueryDto,

@@ -20,11 +20,24 @@ async function bootstrap() {
   const swaggerConfig = new DocumentBuilder()
     .setTitle('Unified Service Scheduler')
     .setDescription(
-      'Scenario A booking API — create uses a single PostgreSQL transaction ' +
-        'with pessimistic FOR UPDATE; GET /availability is a read-only preview ' +
-        '(not a reservation). Get-by-id and list-by-day included.',
+      'Scenario A — Unified Service Scheduler (backend-only). ' +
+        'Four APIs: POST /appointments (create re-checks capacity under pessimistic ' +
+        'FOR UPDATE locks in one transaction), GET /availability (read-only preview — ' +
+        'not a reservation), GET /appointments/:id, GET /appointments (list-by-day). ' +
+        'Optional request header X-Request-Id is honored when present; otherwise a UUID ' +
+        'is generated. The same id is returned on every response. Booking metrics: GET /metrics.',
     )
     .setVersion('0.0.1')
+    .addApiKey(
+      {
+        type: 'apiKey',
+        in: 'header',
+        name: 'X-Request-Id',
+        description:
+          'Optional correlation id. Echoed on every response; generated if omitted.',
+      },
+      'X-Request-Id',
+    )
     .build();
   const document = SwaggerModule.createDocument(app, swaggerConfig);
   SwaggerModule.setup('api', app, document);
