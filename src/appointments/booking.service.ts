@@ -1,8 +1,11 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { ClockService } from '../common/clock/clock.service';
 import { DEALERSHIP_TIMEZONE } from '../common/clock/clock.constants';
 import { DomainError } from '../common/errors/domain-error';
+import { BookingMetrics } from '../common/metrics/booking-metrics';
+import { bookingOutcomeForCode } from '../common/observability/booking-outcome';
+import { getRequestId } from '../common/request-id/request-id.als';
 import { CreateAppointmentDto } from './dto/create-appointment.dto';
 import { AppointmentCreatedDto } from './dto/appointment-created.dto';
 import { ListAppointmentsQueryDto } from './dto/list-appointments-query.dto';
@@ -17,6 +20,8 @@ import {
   LIST_DEFAULT_PAGE,
 } from './list-pagination.constants';
 
+const CREATE_ROUTE = 'POST /appointments';
+
 /**
  * Booking + appointment reads — Design §3.1 / §3.3.
  * Controllers stay thin; locks / overlap / first-fit live here + repository.
@@ -24,12 +29,30 @@ import {
  */
 @Injectable()
 export class BookingService {
+  private readonly logger = new Logger(BookingService.name);
+
   constructor(
     private readonly bookingRepo: BookingRepository,
     private readonly clock: ClockService,
+    private readonly bookingMetrics: BookingMetrics,
   ) {}
 
   async create(dto: CreateAppointmentDto): Promise<AppointmentCreatedDto> {
+    const started = Date.now();
+    try {
+      const created = await this.createAttempt(dto);
+      this.emitCreateSuccess(dto, created, Date.now() - started);
+      return created;
+    } catch (err) {
+      this.emitCreateFailure(dto, err, Date.now() - started);
+      throw err;
+    }
+  }
+
+  /** Core create path — lock order / capacity unchanged; observability wraps this. */
+  private async createAttempt(
+    dto: CreateAppointmentDto,
+  ): Promise<AppointmentCreatedDto> {
     const dealership = await this.bookingRepo.findDealership(dto.dealershipId);
     if (!dealership) {
       throw new DomainError(
@@ -102,6 +125,47 @@ export class BookingService {
       );
     }
     return this.toCreatedDto(aggregate);
+  }
+
+  private emitCreateSuccess(
+    dto: CreateAppointmentDto,
+    created: AppointmentCreatedDto,
+    durationMs: number,
+  ): void {
+    this.bookingMetrics.recordCreated();
+    this.bookingMetrics.recordDuration(durationMs);
+    this.logger.log({
+      requestId: getRequestId() ?? 'unknown',
+      route: CREATE_ROUTE,
+      dealershipId: dto.dealershipId,
+      vehicleId: dto.vehicleId,
+      appointmentId: created.id,
+      outcome: 'created',
+      durationMs,
+      bayId: created.serviceBay.id,
+      technicianId: created.technician.id,
+    });
+  }
+
+  private emitCreateFailure(
+    dto: CreateAppointmentDto,
+    err: unknown,
+    durationMs: number,
+  ): void {
+    if (!(err instanceof DomainError)) {
+      return;
+    }
+    this.bookingMetrics.recordRejected(err.code);
+    this.bookingMetrics.recordDuration(durationMs);
+    this.logger.log({
+      requestId: getRequestId() ?? 'unknown',
+      route: CREATE_ROUTE,
+      dealershipId: dto.dealershipId,
+      vehicleId: dto.vehicleId,
+      outcome: bookingOutcomeForCode(err.code),
+      errorCode: err.code,
+      durationMs,
+    });
   }
 
   /** GET /appointments/:id — Design §3.3. */

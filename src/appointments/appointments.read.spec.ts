@@ -5,6 +5,7 @@ import { resolve } from 'path';
 import { SEED_IDS } from '../../prisma/seed-ids';
 import { CLOCK_NOW } from '../common/clock/clock.constants';
 import { ClockService } from '../common/clock/clock.service';
+import { BookingMetrics } from '../common/metrics/booking-metrics';
 import { PrismaModule } from '../prisma/prisma.module';
 import { PrismaService } from '../prisma/prisma.service';
 import { BookingRepository } from './booking.repository';
@@ -25,6 +26,7 @@ describe('BookingService reads (get + list)', () => {
       providers: [
         BookingService,
         BookingRepository,
+        BookingMetrics,
         ClockService,
         { provide: CLOCK_NOW, useValue: () => fixedNow },
       ],

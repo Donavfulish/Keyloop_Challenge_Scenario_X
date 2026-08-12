@@ -6,6 +6,7 @@ import { SEED_IDS } from '../../prisma/seed-ids';
 import { CLOCK_NOW } from '../common/clock/clock.constants';
 import { ClockService } from '../common/clock/clock.service';
 import { DomainError } from '../common/errors/domain-error';
+import { BookingMetrics } from '../common/metrics/booking-metrics';
 import { PrismaModule } from '../prisma/prisma.module';
 import { PrismaService } from '../prisma/prisma.service';
 import { BookingRepository } from './booking.repository';
@@ -24,6 +25,7 @@ describe('BookingService (integration)', () => {
   let moduleRef: TestingModule;
   let booking: BookingService;
   let prisma: PrismaService;
+  let metrics: BookingMetrics;
 
   const oilChangeBody = (
     overrides: Partial<CreateAppointmentDto> = {},
@@ -42,6 +44,7 @@ describe('BookingService (integration)', () => {
       providers: [
         BookingService,
         BookingRepository,
+        BookingMetrics,
         ClockService,
         { provide: CLOCK_NOW, useValue: () => fixedNow },
       ],
@@ -49,6 +52,7 @@ describe('BookingService (integration)', () => {
 
     booking = moduleRef.get(BookingService);
     prisma = moduleRef.get(PrismaService);
+    metrics = moduleRef.get(BookingMetrics);
     await prisma.$connect();
   });
 
@@ -58,6 +62,7 @@ describe('BookingService (integration)', () => {
   });
 
   beforeEach(async () => {
+    metrics.reset();
     await prisma.appointment.deleteMany();
     await prisma.serviceBay.updateMany({
       where: { dealershipId: SEED_IDS.dealership },
@@ -260,5 +265,26 @@ describe('BookingService (integration)', () => {
 
     await prisma.appointment.deleteMany();
     await prisma.vehicle.delete({ where: { id: otherVehicleId } });
+  });
+
+  it('increments appointments_created_total on successful create', async () => {
+    expect(metrics.getCreatedTotal()).toBe(0);
+    await booking.create(oilChangeBody());
+    expect(metrics.getCreatedTotal()).toBe(1);
+    const text = metrics.toPrometheus();
+    expect(text).toContain('appointments_created_total 1');
+    expect(text).toMatch(/booking_transaction_duration_ms_count 1/);
+  });
+
+  it('increments appointments_rejected_total for OUTSIDE_OPERATING_HOURS', async () => {
+    await expect(
+      booking.create(oilChangeBody({ startTime: '2026-09-05T09:00:00+07:00' })),
+    ).rejects.toMatchObject({ code: 'OUTSIDE_OPERATING_HOURS' });
+
+    expect(metrics.getRejectedTotal('OUTSIDE_OPERATING_HOURS')).toBe(1);
+    expect(metrics.getCreatedTotal()).toBe(0);
+    expect(metrics.toPrometheus()).toContain(
+      'appointments_rejected_total{code="OUTSIDE_OPERATING_HOURS"} 1',
+    );
   });
 });
