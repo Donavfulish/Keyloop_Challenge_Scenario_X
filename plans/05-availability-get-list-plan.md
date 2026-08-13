@@ -2,7 +2,7 @@
 
 > PIV [P] artifact. **Do not implement until approved.** After approval: clear context; implement in a new session using only this plan + `.cursor/rules`.
 
-**Status:** Approved  
+**Status:** Done  
 **Owner:** Do  
 **Date:** 2026-08-11  
 **References:** PRD §6.1, §7 (#8–11, #10 API shape), §9.1 FR-3..FR-5 (shared rules), §9.3 FR-10..FR-12, §9.4 FR-16..FR-18/FR-20, §11 UC-4/UC-6/UC-7, §12 AC (confirmed record: get + list), §13 NFR-3 · SYSTEM_DESIGN §2 (Availability + Clock), §3.3 other API flows, §3.4 HTTP mapping + body shape, §6 ADR-3, §10 GET contracts · AI_WORKFLOW §6 feature 05 · `.cursor/rules/architecture-boundaries.mdc`, `timezone-hours.mdc`, `api-errors.mdc`, `nestjs-conventions.mdc`, `testing-standards.mdc`, `booking-concurrency.mdc` (read-path MUST NOT)

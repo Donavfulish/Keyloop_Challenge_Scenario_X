@@ -2,7 +2,7 @@
 
 > PIV [P] artifact. **Do not implement until approved.** After approval: clear context; implement in a new session using only this plan + `.cursor/rules`.
 
-**Status:** Approved  
+**Status:** Done  
 **Owner:** Do  
 **Date:** 2026-08-12  
 **References:** PRD §4.1 (#5 seed+Swagger demo), §6.2 delivery boundary, §12 AC (OpenAPI/Swagger demo bar), §13 NFR-4 · SYSTEM_DESIGN §1–§2 (Cross-cutting), §5 (Pino/Nest logger), §7 Observability (full), §8 (full OTel deferred), §10 API surface (docs polish only) · AI_WORKFLOW §6 feature 06 · `.cursor/rules/architecture-boundaries.mdc`, `nestjs-conventions.mdc`, `api-errors.mdc`

@@ -199,13 +199,13 @@ Reply to Kuldeep with:
 
 | Decision | Status | Notes |
 | --- | --- | --- |
-| Chosen scenario | **TBD** | A / B / C / D |
-| Layer to implement | **TBD** | Backend (REST + DB) **or** Frontend (mocked API) |
-| Tech stack | **TBD** | — |
-| Assumptions documented | Pending | Capture in System Design Doc |
-| Repo URL | Pending | Push before video |
-| Video URL | Pending | 5–10 min walkthrough |
-| Submission target date | Within 1 week of challenge email | — |
+| Chosen scenario | **A** | Unified Service Scheduler (Ownership) |
+| Layer to implement | **Backend** | REST + persistent PostgreSQL; Swagger/Postman as client |
+| Tech stack | **NestJS + Prisma + PostgreSQL** | TypeScript modular monolith; no Redis in v1 |
+| Assumptions documented | **Yes** | [`PRD.md`](./PRD.md) §15 · [`SYSTEM_DESIGN.md`](./SYSTEM_DESIGN.md) ADRs / locked assumptions |
+| Repo URL | https://github.com/Donavfulish/Keyloop_Challenge_Scenario_X | Default branch `main` |
+| Video URL | Pending | 5–10 min walkthrough — plan **09** |
+| Submission target date | Within 1 week of challenge email | Written docs in progress (plan **08**); ship/email is plan **10** |
 
 ---
 

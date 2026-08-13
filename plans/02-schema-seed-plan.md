@@ -2,7 +2,7 @@
 
 > PIV [P] artifact. **Do not implement until approved.** After approval: clear context; implement in a new session using only this plan + `.cursor/rules`.
 
-**Status:** Approved  
+**Status:** Done  
 
 **Owner:** Do  
 **Date:** 2026-08-11  

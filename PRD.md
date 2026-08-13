@@ -292,30 +292,30 @@ These decisions are **requirements inputs**. Engineering detail for how they are
 
 ### AC — Scenario requirement 1 (resource-constrained booking)
 
-- [ ] API accepts booking for specific **vehicleId**, service type, dealership, desired time (plus customerId).  
-- [ ] Invalid catalog/time/customer/vehicle inputs are rejected clearly.
+- [x] API accepts booking for specific **vehicleId**, service type, dealership, desired time (plus customerId).  
+- [x] Invalid catalog/time/customer/vehicle inputs are rejected clearly.
 
 ### AC — Scenario requirement 2 (real-time availability)
 
-- [ ] Confirmation requires eligible bay **and** qualified tech free for entire duration.  
-- [ ] Overlap/back-to-back behavior matches half-open interval rules.  
-- [ ] Entire interval outside Mon–Fri 08:00–17:00 `Asia/Ho_Chi_Minh` is rejected.  
-- [ ] Concurrent conflicting creates do not both succeed.  
-- [ ] Overlapping booking for same vehicle returns `VEHICLE_ALREADY_BOOKED`.
+- [x] Confirmation requires eligible bay **and** qualified tech free for entire duration.  
+- [x] Overlap/back-to-back behavior matches half-open interval rules.  
+- [x] Entire interval outside Mon–Fri 08:00–17:00 `Asia/Ho_Chi_Minh` is rejected.  
+- [x] Concurrent conflicting creates do not both succeed.  
+- [x] Overlapping booking for same vehicle returns `VEHICLE_ALREADY_BOOKED`.
 
 ### AC — Scenario requirement 3 (confirmed record)
 
-- [ ] Successful booking persists appointment linking customer, vehicle, technician, service bay.  
-- [ ] Appointment is retrievable after create.  
-- [ ] List-by-day returns appointments for demo.
+- [x] Successful booking persists appointment linking customer, vehicle, technician, service bay.  
+- [x] Appointment is retrievable after create.  
+- [x] List-by-day returns appointments for demo.
 
 ### AC — Challenge delivery bar
 
-- [ ] Backend runnable from README instructions.  
-- [ ] Tests cover core business logic (qualification, bay type, overlap, vehicle conflict, concurrency/conflict, happy path).  
-- [ ] OpenAPI/Swagger (or equivalent) suitable for demo video.  
-- [ ] Assumptions documented; PRD ↔ System Design cross-linked.  
-- [ ] System Design includes all six Keyloop-required sections (incl. dedicated GenAI design section).
+- [x] Backend runnable from README instructions.  
+- [x] Tests cover core business logic (qualification, bay type, overlap, vehicle conflict, concurrency/conflict, happy path).  
+- [x] OpenAPI/Swagger (or equivalent) suitable for demo video.  
+- [x] Assumptions documented; PRD ↔ System Design cross-linked.  
+- [x] System Design includes all six Keyloop-required sections (incl. dedicated GenAI design section).
 
 ---
 
@@ -383,9 +383,9 @@ HTTP status mapping (400 vs 404 vs 409, etc.) is finalized in System Design; PRD
 | --- | --- | --- |
 | Research & decisions | `SCENARIO_A_RESEARCH.md` | Done |
 | PRD | `PRD.md` (this doc) | **Locked** |
-| System Design | `SYSTEM_DESIGN.md` (Keyloop Part 1 sections) | Next |
-| Implementation | Backend + tests + OpenAPI | After System Design |
-| Submission artifacts | README AI narrative + video | After implementation |
+| System Design | `SYSTEM_DESIGN.md` (Keyloop Part 1 sections) | **Done** |
+| Implementation | Backend + tests + OpenAPI | **Done** |
+| Submission artifacts | README AI narrative + video | **In progress** (narrative: plan **08**; video: plan **09**; ship/email: plan **10**) |
 
 ---
 

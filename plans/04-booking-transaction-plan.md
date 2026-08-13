@@ -2,7 +2,7 @@
 
 > PIV [P] artifact. **Do not implement until approved.** After approval: clear context; implement in a new session using only this plan + `.cursor/rules`.
 
-**Status:** Approved  
+**Status:** Done  
 **Owner:** Do  
 **Date:** 2026-08-11  
 **References:** PRD §7 (#1–2, #8–15), §9.1 FR-1..FR-5, §9.2 FR-8/FR-9, §9.3 FR-10..FR-14, §9.4 FR-15/FR-19/FR-20, §11 UC-1/UC-2/UC-3/UC-5, §12 AC (booking + vehicle conflict), §14 · SYSTEM_DESIGN §2 (Booking service + Persistence), §3.1–3.2 (critical path + edges), §3.4 HTTP mapping, §6 ADR-3/ADR-5, §10 create API · AI_WORKFLOW §6 feature 04 · `.cursor/rules/booking-concurrency.mdc`, `api-errors.mdc`, `architecture-boundaries.mdc`, `timezone-hours.mdc`, `nestjs-conventions.mdc`, `testing-standards.mdc`

@@ -2,7 +2,7 @@
 
 > PIV [P] artifact. **Do not implement until approved.** After approval: clear context; implement in a new session using only this plan + `.cursor/rules`.
 
-**Status:** Approved  
+**Status:** Done  
 **Owner:** Do  
 **Date:** 2026-08-12  
 **References:** PRD §4.1 (#4 concurrent-safe, #5 seed+tests), §9.3 FR-10..FR-14, §9.4 FR-19/FR-20, §11 UC-1..UC-5, §12 AC (full challenge bar — tests), §13 NFR-1/NFR-2, §14, §16 · SYSTEM_DESIGN §3.1–3.2, §3.4, §5 (Jest + parallel-create), §6 ADR-5, §7.4 (#3 parallel evidence) · AI_WORKFLOW §6 feature 07 · `.cursor/rules/testing-standards.mdc`, `booking-concurrency.mdc`, `api-errors.mdc`, `timezone-hours.mdc`, `architecture-boundaries.mdc`
