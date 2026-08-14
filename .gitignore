@@ -47,3 +47,15 @@ Desktop.ini
 
 # Optional package manager dumps
 .pnpm-store/
+
+# Local walkthrough recordings (do not commit multi-hundred-MB video)
+*.mp4
+*.mov
+*.mkv
+*.webm
+*.avi
+recordings/
+
+# Local recording aids (not product docs — keep out of git)
+plans/demo-day-card.md
+plans/video-script.md
