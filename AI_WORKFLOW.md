@@ -200,8 +200,6 @@ Use one plan per row (names indicative):
 | 06 | Observability + OpenAPI polish | request id, logs, Swagger demos |
 | 07 | Concurrency & domain tests | Parallel creates, AC coverage |
 
-Plans **08–10** ([`plans/SUBMISSION_ROADMAP.md`](./plans/SUBMISSION_ROADMAP.md)) are submission packaging (docs, video, ship/email), not product APIs.
-
 ---
 
 ## 7. Session prompt cheatsheet
@@ -252,4 +250,4 @@ Plans **08–10** ([`plans/SUBMISSION_ROADMAP.md`](./plans/SUBMISSION_ROADMAP.md
 - [x] Swagger documents the four APIs  
 - [x] README setup/test/AI narrative complete  
 - [x] `ai-log.md` has enough entries for the Keyloop video story  
-- [ ] Video walkthrough (5–10 min) recorded and linked — plan **09**  
+- [x] Video walkthrough (5–10 min) recorded and linked — [https://youtu.be/PwQPAxHeado](https://youtu.be/PwQPAxHeado)  

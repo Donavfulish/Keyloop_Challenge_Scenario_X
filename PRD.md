@@ -385,7 +385,7 @@ HTTP status mapping (400 vs 404 vs 409, etc.) is finalized in System Design; PRD
 | PRD | `PRD.md` (this doc) | **Locked** |
 | System Design | `SYSTEM_DESIGN.md` (Keyloop Part 1 sections) | **Done** |
 | Implementation | Backend + tests + OpenAPI | **Done** |
-| Submission artifacts | README AI narrative + video | **In progress** (narrative: plan **08**; video: plan **09**; ship/email: plan **10**) |
+| Submission artifacts | README AI narrative + video | **Done** ([https://youtu.be/PwQPAxHeado](https://youtu.be/PwQPAxHeado)) |
 
 ---
 

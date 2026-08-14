@@ -204,8 +204,8 @@ Reply to Kuldeep with:
 | Tech stack | **NestJS + Prisma + PostgreSQL** | TypeScript modular monolith; no Redis in v1 |
 | Assumptions documented | **Yes** | [`PRD.md`](./PRD.md) §15 · [`SYSTEM_DESIGN.md`](./SYSTEM_DESIGN.md) ADRs / locked assumptions |
 | Repo URL | https://github.com/Donavfulish/Keyloop_Challenge_Scenario_X | Default branch `main` |
-| Video URL | Pending | 5–10 min walkthrough — plan **09** |
-| Submission target date | Within 1 week of challenge email | Written docs in progress (plan **08**); ship/email is plan **10** |
+| Video URL | https://youtu.be/PwQPAxHeado | 5–10 min walkthrough (YouTube) |
+| Submission target date | Within 1 week of challenge email | README + System Design + video linked |
 
 ---
 

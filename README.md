@@ -3,6 +3,8 @@
 **Keyloop Technical Assessment — Scenario A (Ownership)**  
 Backend appointment scheduler: capacity-constrained booking with ServiceBay + qualified Technician reservation, persisted as a Confirmed Appointment.
 
+**Walkthrough video:** [https://youtu.be/PwQPAxHeado](https://youtu.be/PwQPAxHeado)
+
 
 | Doc                                      | Purpose                       |
 | ---------------------------------------- | ----------------------------- |
